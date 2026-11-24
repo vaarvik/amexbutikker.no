@@ -2,11 +2,11 @@ import type { MemberShare, Purchase, SpendingMember, SpendingShares } from './sp
 import type { SpendingShareCalculator } from './spending.ports';
 
 /**
- * Splits shared purchases equally between this phone and everyone who paid something. A named
- * member who never paid (a phone that left the household, a test) takes no part. Private
- * purchases count only for the one who paid. Rounded to whole kroner per member.
+ * Sums what this phone and everyone who paid something put on the card, shared and private. A
+ * named member who never paid (a phone that left the household, a test) is left out. Nobody owes
+ * anybody: the household spends towards one card's goals.
  */
-export class EqualSpendingShareCalculator implements SpendingShareCalculator {
+export class SummingSpendingShareCalculator implements SpendingShareCalculator {
   public calculate(
     purchases: readonly Purchase[],
     members: readonly SpendingMember[],
@@ -26,12 +26,10 @@ export class EqualSpendingShareCalculator implements SpendingShareCalculator {
     const sharedNok = this.sum(known.filter((purchase) => purchase.split === 'shared'));
     const shares = everyone.map((member): MemberShare => {
       const paid = known.filter((purchase) => purchase.paidBy === member.id);
-      const paidSharedNok = this.sum(paid.filter((purchase) => purchase.split === 'shared'));
       return {
         member,
-        paidSharedNok,
+        paidSharedNok: this.sum(paid.filter((purchase) => purchase.split === 'shared')),
         privateNok: this.sum(paid.filter((purchase) => purchase.split === 'private')),
-        balanceNok: Math.round(paidSharedNok - sharedNok / everyone.length),
       };
     });
     return {

@@ -374,8 +374,8 @@ describe('StoredSpendingService members', () => {
     expect(overview.shares).toMatchObject({
       sharedNok: 400,
       members: [
-        { member: { id: 'me', name: 'Johann' }, paidSharedNok: 300, balanceNok: 100 },
-        { member: { id: 'partner', name: '' }, paidSharedNok: 100, balanceNok: -100 },
+        { member: { id: 'me', name: 'Johann' }, paidSharedNok: 300 },
+        { member: { id: 'partner', name: '' }, paidSharedNok: 100 },
       ],
     });
   });

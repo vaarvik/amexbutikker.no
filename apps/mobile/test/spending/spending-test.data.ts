@@ -1,6 +1,6 @@
 import type { Milestone, Purchase, SpentTotal } from '../../src/spending/spending.model';
 import type { Clock } from '@amexbutikker/contracts';
-import { EqualSpendingShareCalculator } from '../../src/spending/equal-spending-share.calculator';
+import { SummingSpendingShareCalculator } from '../../src/spending/summing-spending-share.calculator';
 import { CalendarYearSpendingSummarizer } from '../../src/spending/calendar-year-spending.summarizer';
 import { NullSpendingChangeNotifier } from '../../src/spending/null-spending-change.notifier';
 import { PeriodMilestoneProgressCalculator } from '../../src/spending/period-milestone-progress.calculator';
@@ -102,7 +102,7 @@ export function spendingService(
     new ReplayingSpendingStateCalculator(),
     notifier,
     new FixedClock(),
-    new EqualSpendingShareCalculator(),
+    new SummingSpendingShareCalculator(),
     me,
   );
 }

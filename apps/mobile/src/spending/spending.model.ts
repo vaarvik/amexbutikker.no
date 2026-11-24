@@ -213,16 +213,11 @@ export interface MonthSpending {
   readonly nok: number;
 }
 
-/** What one member paid, and where they stand on the shared purchases. */
+/** What one member paid with the card: shared purchases and their own. */
 export interface MemberShare {
   readonly member: SpendingMember;
   readonly paidSharedNok: number;
   readonly privateNok: number;
-  /**
-   * Paid for shared purchases minus an equal share of them: above 0 the others owe this member,
-   * below 0 this member owes.
-   */
-  readonly balanceNok: number;
 }
 
 /** How a household's purchases split between its members. */

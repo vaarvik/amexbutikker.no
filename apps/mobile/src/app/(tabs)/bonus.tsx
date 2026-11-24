@@ -493,7 +493,7 @@ function MilestoneCard(props: { readonly progress: MilestoneProgress }) {
   );
 }
 
-/** The household's shared spending and who owes whom. */
+/** The household's shared spending and how much each member has put on the card. */
 function SharesCard(props: {
   readonly shares: SpendingShares;
   readonly overview: SpendingOverview;
@@ -502,27 +502,6 @@ function SharesCard(props: {
   const palette = usePalette();
   const { shares, overview } = props;
   const name = (id: string) => memberLabel(id, overview.members, overview.me);
-  const mine = shares.members.find((share) => share.member.id === overview.me);
-  const others = shares.members.filter((share) => share.member.id !== overview.me);
-  const other = others.length === 1 ? others[0] : undefined;
-
-  const balance = (() => {
-    if (mine === undefined) {
-      return null;
-    }
-    const amount = format.amount(Math.abs(mine.balanceNok));
-    if (mine.balanceNok === 0) {
-      return 'Dere er skuls.';
-    }
-    if (other !== undefined) {
-      return mine.balanceNok > 0
-        ? `${name(other.member.id)} skylder deg ${amount}.`
-        : `Du skylder ${name(other.member.id)} ${amount}.`;
-    }
-    return mine.balanceNok > 0
-      ? `Du har betalt ${amount} mer enn din del.`
-      : `Du har betalt ${amount} mindre enn din del.`;
-  })();
 
   return (
     <View style={[styles.card, { backgroundColor: palette.card }]}>
@@ -530,12 +509,16 @@ function SharesCard(props: {
       <Text style={[styles.amount, { color: palette.text }]}>
         {format.amount(shares.sharedNok)}
       </Text>
-      {balance === null ? null : <Text style={{ color: palette.text }}>{balance}</Text>}
       {shares.members.map((share) => (
         <View key={share.member.id} style={styles.shareRow}>
-          <Text style={[styles.grow, { color: palette.text }]}>{name(share.member.id)}</Text>
-          <Text style={[styles.small, { color: palette.muted }]}>
-            felles {format.amount(share.paidSharedNok)} · privat {format.amount(share.privateNok)}
+          <View style={styles.grow}>
+            <Text style={{ color: palette.text }}>{name(share.member.id)}</Text>
+            <Text style={[styles.small, { color: palette.muted }]}>
+              felles {format.amount(share.paidSharedNok)} · privat {format.amount(share.privateNok)}
+            </Text>
+          </View>
+          <Text style={[styles.rowAmount, { color: palette.text }]}>
+            {format.amount(share.paidSharedNok + share.privateNok)}
           </Text>
         </View>
       ))}
