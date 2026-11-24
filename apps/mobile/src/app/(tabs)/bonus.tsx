@@ -511,22 +511,12 @@ function SharesCard(props: {
       </Text>
       {shares.members.map((share) => (
         <View key={share.member.id} style={styles.shareRow}>
-          <View style={styles.grow}>
-            <Text style={{ color: palette.text }}>{name(share.member.id)}</Text>
-            <Text style={[styles.small, { color: palette.muted }]}>
-              felles {format.amount(share.paidSharedNok)} · privat {format.amount(share.privateNok)}
-            </Text>
-          </View>
+          <Text style={[styles.grow, { color: palette.text }]}>{name(share.member.id)}</Text>
           <Text style={[styles.rowAmount, { color: palette.text }]}>
             {format.amount(share.paidSharedNok + share.privateNok)}
           </Text>
         </View>
       ))}
-      {shares.unassignedNok > 0 ? (
-        <Text style={[styles.small, { color: palette.muted }]}>
-          {format.amount(shares.unassignedNok)} fra før er ikke fordelt.
-        </Text>
-      ) : null}
     </View>
   );
 }
