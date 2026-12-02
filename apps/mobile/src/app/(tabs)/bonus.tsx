@@ -493,7 +493,7 @@ function MilestoneCard(props: { readonly progress: MilestoneProgress }) {
   );
 }
 
-/** The household's shared spending and how much each member has put on the card. */
+/** How much each member has paid with the card, shared and private alike. */
 function SharesCard(props: {
   readonly shares: SpendingShares;
   readonly overview: SpendingOverview;
@@ -502,19 +502,21 @@ function SharesCard(props: {
   const palette = usePalette();
   const { shares, overview } = props;
   const name = (id: string) => memberLabel(id, overview.members, overview.me);
+  const paid = shares.members.map((share) => ({
+    id: share.member.id,
+    nok: share.paidSharedNok + share.privateNok,
+  }));
 
   return (
     <View style={[styles.card, { backgroundColor: palette.card }]}>
-      <Text style={[styles.cardTitle, { color: palette.text }]}>Felles</Text>
+      <Text style={[styles.cardTitle, { color: palette.text }]}>Hvem har betalt</Text>
       <Text style={[styles.amount, { color: palette.text }]}>
-        {format.amount(shares.sharedNok)}
+        {format.amount(paid.reduce((total, each) => total + each.nok, 0))}
       </Text>
-      {shares.members.map((share) => (
-        <View key={share.member.id} style={styles.shareRow}>
-          <Text style={[styles.grow, { color: palette.text }]}>{name(share.member.id)}</Text>
-          <Text style={[styles.rowAmount, { color: palette.text }]}>
-            {format.amount(share.paidSharedNok + share.privateNok)}
-          </Text>
+      {paid.map((each) => (
+        <View key={each.id} style={styles.shareRow}>
+          <Text style={[styles.grow, { color: palette.text }]}>{name(each.id)}</Text>
+          <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(each.nok)}</Text>
         </View>
       ))}
     </View>
