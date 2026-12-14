@@ -15,9 +15,11 @@ Phones form a **household** and share every spending change, end-to-end encrypte
 relays sealed records it cannot read.
 
 - **Changes, not documents.** Every Bonus change is a `SpendingChange` (`entry_added`,
-  `entry_removed`, `card_set`, `milestone_added`, `milestone_removed`).
+  `entry_removed`, `card_set`, `milestone_added`, `milestone_removed`, `purchase_updated`,
+  `member_named`, `shares_checkpointed`).
   `ReplayingSpendingStateCalculator` replays them by item id: applying one twice does nothing, and
-  removals are remembered (`removedIds`) so they stay final in any order.
+  removals are remembered (`removedIds`) so they stay final in any order. A shares checkpoint sets
+  when Fordeling starts counting again after an oppgjør; purchases are kept.
 - **Key.** One random 32-byte key per household, made on the phone that creates it. It travels only
   in the invite link `amexbutikker://household/join?invite=<id>.<key>`, shown as a QR code (scanned
   with the Camera app) or shared from the share sheet. It is kept in the keychain.

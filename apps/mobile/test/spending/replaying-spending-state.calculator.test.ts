@@ -82,6 +82,7 @@ describe('ReplayingSpendingStateCalculator', () => {
       entries: [purchase('2026-11-01', 100, 'p1'), total('2026-11-02', 900, 'g1')],
       removedIds: [],
       members: [{ id: 'me', name: 'Johann' }],
+      sharesFrom: '2026-11-01',
     };
 
     const changes = calculator.changesFor(state, AT);
@@ -89,6 +90,15 @@ describe('ReplayingSpendingStateCalculator', () => {
     expect(calculator.apply(EMPTY_SPENDING_STATE, changes)).toEqual(state);
     expect(calculator.changesFor(state, AT)).toEqual(changes);
     expect(changes.every((each) => each.at === AT)).toBe(true);
+  });
+
+  it('sets a shares checkpoint, the latest winning', () => {
+    const state = calculator.apply(EMPTY_SPENDING_STATE, [
+      { id: 'c1', at: AT, kind: 'shares_checkpointed', date: '2026-11-01' },
+      { id: 'c2', at: AT, kind: 'shares_checkpointed', date: '2026-12-01' },
+    ]);
+
+    expect(state.sharesFrom).toBe('2026-12-01');
   });
 
   it('has nothing to share for an empty state', () => {

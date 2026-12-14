@@ -21,6 +21,7 @@ describe('KeyValueSpendingStorage', () => {
       entries: [purchase('2026-03-01', 1_200), total('2026-03-02', 5_000)],
       removedIds: ['gone'],
       members: [{ id: 'me', name: 'Johann' }],
+      sharesFrom: '2026-03-01' as const,
     };
 
     await storage.save(state);

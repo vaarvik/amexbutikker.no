@@ -368,6 +368,34 @@ describe('StoredSpendingService members', () => {
     expect(purchase.split).toBe('private');
   });
 
+  it('zeros Fordeling from a shares checkpoint without deleting purchases', async () => {
+    const { service, storage } = setup();
+    await service.nameMe('Johann');
+    await service.recordPurchase({
+      date: '2026-11-01',
+      amountNok: 300,
+      split: 'shared',
+    });
+    const theirs = await service.recordPurchase({
+      date: '2026-11-07',
+      amountNok: 100,
+      split: 'shared',
+    });
+    await service.updatePurchase(theirs.id, { paidBy: 'partner', split: 'shared' });
+
+    const overview = await service.setSharesCheckpoint('2026-11-07');
+
+    expect(overview.sharesFrom).toBe('2026-11-07');
+    expect(overview.shares).toMatchObject({
+      sharedNok: 100,
+      members: [
+        { member: { id: 'me', name: 'Johann' }, paidSharedNok: 0, privateNok: 0 },
+        { member: { id: 'partner', name: '' }, paidSharedNok: 100, privateNok: 0 },
+      ],
+    });
+    expect((await storage.find()).entries).toHaveLength(2);
+  });
+
   it('splits shared purchases once two members paid', async () => {
     const { service } = setup();
     await service.nameMe('Johann');

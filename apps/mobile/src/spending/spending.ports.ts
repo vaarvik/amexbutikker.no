@@ -62,15 +62,18 @@ export interface YearSpendingSummarizer {
 export interface SpendingShareCalculator {
   /**
    * Splits between this phone (`me`) and everyone who paid something. Named members who paid
-   * nothing, such as phones that left the household, are left out.
+   * nothing, such as phones that left the household, are left out. Who appears is decided from
+   * every purchase; amounts count only purchases on or after `from` when given.
    *
    * @param members names the people; it does not decide who takes part.
+   * @param from inclusive start of the Fordeling period; omit or null to count everything.
    * @returns null with fewer than two people: there is nothing to split.
    */
   calculate(
     purchases: readonly Purchase[],
     members: readonly SpendingMember[],
     me: string,
+    from?: LocalDate | null,
   ): SpendingShares | null;
 }
 
@@ -133,6 +136,11 @@ export interface SpendingOverview {
   readonly members: readonly SpendingMember[];
   /** Null with fewer than two members. */
   readonly shares: SpendingShares | null;
+  /**
+   * Fordeling starts on this day (inclusive). Null: all purchases. Purchases themselves are
+   * unchanged — only the household totals after an oppgjør.
+   */
+  readonly sharesFrom: LocalDate | null;
 }
 
 /** Everything the Bonus tab does. Every change returns the new overview. */
@@ -148,6 +156,11 @@ export interface SpendingService {
   updatePurchase(id: string, update: PurchaseUpdate): Promise<SpendingOverview>;
   /** Names this phone's member, as the other phones in the household see it. */
   nameMe(name: string): Promise<SpendingOverview>;
+  /**
+   * Marks an oppgjør: Fordeling counts from `date` (inclusive) and shows zero for earlier
+   * purchases. The purchases stay; only the household totals reset.
+   */
+  setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview>;
   addMilestone(milestone: NewMilestone): Promise<SpendingOverview>;
   /**
    * Chooses the user's card (null: none). Its yearly goals are added; goals of a card chosen

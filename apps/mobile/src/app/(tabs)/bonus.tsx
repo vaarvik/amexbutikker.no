@@ -503,10 +503,14 @@ function SharesCard(props: {
   const { shares, overview } = props;
   const rows = shareBreakdown(shares, overview.members, overview.me);
   const total = rows.reduce((sum, row) => sum + row.nok, 0);
+  const since = overview.sharesFrom === null ? null : `Siden ${format.date(overview.sharesFrom)}`;
 
   return (
     <View style={[styles.card, { backgroundColor: palette.card }]}>
       <Text style={[styles.cardTitle, { color: palette.text }]}>Fordeling</Text>
+      {since === null ? null : (
+        <Text style={[styles.small, { color: palette.muted }]}>{since}</Text>
+      )}
       <Text style={[styles.amount, { color: palette.text }]}>{format.amount(total)}</Text>
       {rows.map((row) => (
         <View key={row.key} style={styles.shareRow}>
@@ -514,6 +518,15 @@ function SharesCard(props: {
           <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(row.nok)}</Text>
         </View>
       ))}
+      <Pressable
+        onPress={() => {
+          router.push('/spending/checkpoint');
+        }}
+        accessibilityRole="button"
+        hitSlop={8}
+      >
+        <Text style={[styles.action, { color: palette.accent }]}>Marker oppgjør</Text>
+      </Pressable>
     </View>
   );
 }

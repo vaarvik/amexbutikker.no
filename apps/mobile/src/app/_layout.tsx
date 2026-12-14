@@ -96,6 +96,10 @@ export default function RootLayout() {
                 options={{ title: 'Kortet ditt', presentation: 'modal' }}
               />
               <Stack.Screen
+                name="spending/checkpoint"
+                options={{ title: 'Marker oppgjør', presentation: 'modal' }}
+              />
+              <Stack.Screen
                 name="paid"
                 options={{ title: 'Betalt med Amex', presentation: 'modal' }}
                 // A new payment while one is shown opens its own screen instead of reusing that one.

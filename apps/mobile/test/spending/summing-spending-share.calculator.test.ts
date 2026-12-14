@@ -6,9 +6,14 @@ import { purchase } from './spending-test.data';
 const JO = { id: 'jo', name: 'Johann' };
 const KARI = { id: 'kari', name: 'Kari' };
 
-function paid(amountNok: number, paidBy: string | null, split: Purchase['split'] = 'shared') {
+function paid(
+  amountNok: number,
+  paidBy: string | null,
+  split: Purchase['split'] = 'shared',
+  date = '2026-11-01',
+) {
   return {
-    ...purchase('2026-11-01', amountNok, `${String(paidBy)}-${String(amountNok)}`),
+    ...purchase(date, amountNok, `${String(paidBy)}-${String(amountNok)}-${date}`),
     paidBy,
     split,
   };
@@ -63,5 +68,46 @@ describe('SummingSpendingShareCalculator', () => {
     const shares = calculator.calculate([paid(100, 'kari')], [JO, KARI], 'jo');
 
     expect(shares?.members.map((share) => share.member.id)).toEqual(['jo', 'kari']);
+  });
+
+  it('counts amounts only from a checkpoint while keeping who appears', () => {
+    const shares = calculator.calculate(
+      [
+        paid(600, 'jo', 'shared', '2026-10-01'),
+        paid(50, 'kari', 'private', '2026-10-15'),
+        paid(200, 'jo', 'shared', '2026-11-01'),
+        paid(80, 'kari', 'private', '2026-11-02'),
+      ],
+      [JO, KARI],
+      'jo',
+      '2026-11-01',
+    );
+
+    expect(shares).toEqual({
+      sharedNok: 200,
+      members: [
+        { member: JO, paidSharedNok: 200, privateNok: 0 },
+        { member: KARI, paidSharedNok: 0, privateNok: 80 },
+      ],
+      unassignedNok: 0,
+    });
+  });
+
+  it('keeps both members after a checkpoint even when only one paid since', () => {
+    const shares = calculator.calculate(
+      [paid(600, 'jo', 'shared', '2026-10-01'), paid(50, 'kari', 'private', '2026-10-15')],
+      [JO, KARI],
+      'jo',
+      '2026-11-01',
+    );
+
+    expect(shares).toEqual({
+      sharedNok: 0,
+      members: [
+        { member: JO, paidSharedNok: 0, privateNok: 0 },
+        { member: KARI, paidSharedNok: 0, privateNok: 0 },
+      ],
+      unassignedNok: 0,
+    });
   });
 });

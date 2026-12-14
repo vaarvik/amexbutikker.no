@@ -160,6 +160,11 @@ export interface SpendingState {
   readonly removedIds: readonly string[];
   /** The members that have named themselves. */
   readonly members: readonly SpendingMember[];
+  /**
+   * Fordeling counts purchases on or after this day. Null: all purchases. Purchases stay stored;
+   * a checkpoint only resets what the household sees after an oppgjør.
+   */
+  readonly sharesFrom: LocalDate | null;
 }
 
 export const SpendingStateSchema: z.ZodType<SpendingState> = z.object({
@@ -171,6 +176,8 @@ export const SpendingStateSchema: z.ZodType<SpendingState> = z.object({
   removedIds: z.array(z.string()).default([]),
   // Stored before members: none.
   members: z.array(SpendingMemberSchema).default([]),
+  // Stored before oppgjør checkpoints: count everything.
+  sharesFrom: LocalDateSchema.nullable().default(null),
 });
 
 export const EMPTY_SPENDING_STATE: SpendingState = {
@@ -179,6 +186,7 @@ export const EMPTY_SPENDING_STATE: SpendingState = {
   entries: [],
   removedIds: [],
   members: [],
+  sharesFrom: null,
 };
 
 /**
@@ -248,6 +256,7 @@ export interface YearSpending {
  * - `purchase_updated`: who paid and whether it is shared, and, when given, a corrected amount,
  *   date or place; the latest wins. Phones on older versions ignore the corrections.
  * - `member_named`: a phone's owner names themselves; the latest wins.
+ * - `shares_checkpointed`: Fordeling starts on `date` (inclusive); purchases are kept. Latest wins.
  */
 export type SpendingChange = { readonly id: string; readonly at: string } & (
   | { readonly kind: 'entry_added'; readonly entry: SpendingEntry }
@@ -269,6 +278,7 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
       readonly merchant?: string | null;
     }
   | { readonly kind: 'member_named'; readonly member: SpendingMember }
+  | { readonly kind: 'shares_checkpointed'; readonly date: LocalDate }
 );
 
 const changeBase = { id: z.string().min(1), at: z.iso.datetime() };
@@ -299,4 +309,5 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
     merchant: z.string().nullable().exactOptional(),
   }),
   z.object({ ...changeBase, kind: z.literal('member_named'), member: SpendingMemberSchema }),
+  z.object({ ...changeBase, kind: z.literal('shares_checkpointed'), date: LocalDateSchema }),
 ]);

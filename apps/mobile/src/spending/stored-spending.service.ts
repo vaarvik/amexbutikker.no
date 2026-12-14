@@ -119,6 +119,10 @@ export class StoredSpendingService implements SpendingService {
     return this.change(() => [{ kind: 'member_named', member: { id, name: trimmed } }]);
   }
 
+  public setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview> {
+    return this.change(() => [{ kind: 'shares_checkpointed', date }]);
+  }
+
   public addMilestone(milestone: NewMilestone): Promise<SpendingOverview> {
     return this.change(() => [
       {
@@ -205,7 +209,8 @@ export class StoredSpendingService implements SpendingService {
       card: state.card,
       me,
       members: state.members,
-      shares: this.shares.calculate(purchases, state.members, me),
+      shares: this.shares.calculate(purchases, state.members, me, state.sharesFrom),
+      sharesFrom: state.sharesFrom,
     };
   }
 }
