@@ -10,7 +10,7 @@ import type {
 } from '../../spending/spending.model';
 import type { SpendingOverview } from '../../spending/spending.ports';
 import { Choice } from '../../ui/form';
-import { memberLabel } from '../../ui/members';
+import { memberLabel, shareBreakdown } from '../../ui/members';
 import { useServices } from '../../ui/services';
 import { STATUS_COLORS, usePalette } from '../../ui/theme';
 
@@ -493,7 +493,7 @@ function MilestoneCard(props: { readonly progress: MilestoneProgress }) {
   );
 }
 
-/** How much each member has paid with the card, shared and private alike. */
+/** Household total as Felles + each person's private; shared is never folded into a payer. */
 function SharesCard(props: {
   readonly shares: SpendingShares;
   readonly overview: SpendingOverview;
@@ -501,22 +501,17 @@ function SharesCard(props: {
   const { spendingPresenter: format } = useServices();
   const palette = usePalette();
   const { shares, overview } = props;
-  const name = (id: string) => memberLabel(id, overview.members, overview.me);
-  const paid = shares.members.map((share) => ({
-    id: share.member.id,
-    nok: share.paidSharedNok + share.privateNok,
-  }));
+  const rows = shareBreakdown(shares, overview.members, overview.me);
+  const total = rows.reduce((sum, row) => sum + row.nok, 0);
 
   return (
     <View style={[styles.card, { backgroundColor: palette.card }]}>
-      <Text style={[styles.cardTitle, { color: palette.text }]}>Hvem har betalt</Text>
-      <Text style={[styles.amount, { color: palette.text }]}>
-        {format.amount(paid.reduce((total, each) => total + each.nok, 0))}
-      </Text>
-      {paid.map((each) => (
-        <View key={each.id} style={styles.shareRow}>
-          <Text style={[styles.grow, { color: palette.text }]}>{name(each.id)}</Text>
-          <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(each.nok)}</Text>
+      <Text style={[styles.cardTitle, { color: palette.text }]}>Fordeling</Text>
+      <Text style={[styles.amount, { color: palette.text }]}>{format.amount(total)}</Text>
+      {rows.map((row) => (
+        <View key={row.key} style={styles.shareRow}>
+          <Text style={[styles.grow, { color: palette.text }]}>{row.label}</Text>
+          <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(row.nok)}</Text>
         </View>
       ))}
     </View>

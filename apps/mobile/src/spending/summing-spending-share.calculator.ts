@@ -2,9 +2,10 @@ import type { MemberShare, Purchase, SpendingMember, SpendingShares } from './sp
 import type { SpendingShareCalculator } from './spending.ports';
 
 /**
- * Sums what this phone and everyone who paid something put on the card, shared and private. A
- * named member who never paid (a phone that left the household, a test) is left out. Nobody owes
- * anybody: the household spends towards one card's goals.
+ * Sums Felles (`sharedNok`) and each member's private spend. `paidSharedNok` is who floated a
+ * Felles purchase (for the purchase editor), not something to merge into that person's total. A
+ * named member who never paid (a phone that left, a test) is left out. Nobody owes anybody: the
+ * household spends towards one card's goals.
  */
 export class SummingSpendingShareCalculator implements SpendingShareCalculator {
   public calculate(
