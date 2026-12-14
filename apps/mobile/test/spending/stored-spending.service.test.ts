@@ -103,7 +103,7 @@ describe('StoredSpendingService', () => {
       placeId: null,
       source: 'wallet',
       paidBy: 'me',
-      split: 'shared',
+      split: 'private',
     });
     expect((await storage.find()).entries).toEqual([purchase]);
     expect((await service.overview()).purchases[0]?.source).toBe('wallet');
@@ -360,11 +360,23 @@ describe('StoredSpendingService members', () => {
     expect(overview.shares).toBeNull();
   });
 
+  it('defaults a new purchase to private', async () => {
+    const { service } = setup();
+
+    const purchase = await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+
+    expect(purchase.split).toBe('private');
+  });
+
   it('splits shared purchases once two members paid', async () => {
     const { service } = setup();
     await service.nameMe('Johann');
-    await service.recordPurchase({ date: '2026-11-07', amountNok: 300 });
-    const theirs = await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+    await service.recordPurchase({ date: '2026-11-07', amountNok: 300, split: 'shared' });
+    const theirs = await service.recordPurchase({
+      date: '2026-11-07',
+      amountNok: 100,
+      split: 'shared',
+    });
 
     const overview = await service.updatePurchase(theirs.id, {
       paidBy: 'partner',

@@ -14,7 +14,7 @@ export default function AddPurchase() {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => format.dateInput(spending.today()));
   const [merchant, setMerchant] = useState('');
-  const [split, setSplit] = useState<PurchaseSplit>('shared');
+  const [split, setSplit] = useState<PurchaseSplit>('private');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

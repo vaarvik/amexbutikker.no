@@ -96,7 +96,7 @@ export interface NewPurchase {
   readonly placeId?: PlaceId;
   /** Defaults to `manual`. */
   readonly source?: SpendingSource;
-  /** Defaults to `shared`. Paid by this phone's member. */
+  /** Defaults to `private`. Paid by this phone's member. */
   readonly split?: PurchaseSplit;
 }
 

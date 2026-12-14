@@ -69,7 +69,7 @@ export class StoredSpendingService implements SpendingService {
       placeId: purchase.placeId ?? null,
       source: purchase.source ?? 'manual',
       paidBy: await this.me.current(),
-      split: purchase.split ?? 'shared',
+      split: purchase.split ?? 'private',
     };
     await this.change(() => [{ kind: 'entry_added', entry: added }]);
     return added;
