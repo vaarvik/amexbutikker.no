@@ -97,7 +97,7 @@ export default function RootLayout() {
               />
               <Stack.Screen
                 name="spending/checkpoint"
-                options={{ title: 'Marker oppgjør', presentation: 'modal' }}
+                options={{ title: 'Oppgjør', presentation: 'modal' }}
               />
               <Stack.Screen
                 name="paid"

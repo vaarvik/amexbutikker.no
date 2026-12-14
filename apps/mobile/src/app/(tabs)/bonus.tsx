@@ -503,13 +503,24 @@ function SharesCard(props: {
   const { shares, overview } = props;
   const rows = shareBreakdown(shares, overview.members, overview.me);
   const total = rows.reduce((sum, row) => sum + row.nok, 0);
-  const since = overview.sharesFrom === null ? null : `Siden ${format.date(overview.sharesFrom)}`;
+  const openCheckpoint = () => {
+    router.push('/spending/checkpoint');
+  };
 
   return (
     <View style={[styles.card, { backgroundColor: palette.card }]}>
       <Text style={[styles.cardTitle, { color: palette.text }]}>Fordeling</Text>
-      {since === null ? null : (
-        <Text style={[styles.small, { color: palette.muted }]}>{since}</Text>
+      {overview.sharesFrom === null ? null : (
+        <Pressable
+          onPress={openCheckpoint}
+          accessibilityRole="button"
+          accessibilityHint="Endre oppgjørsdato"
+          hitSlop={8}
+        >
+          <Text style={[styles.small, { color: palette.muted }]}>
+            Siden {format.date(overview.sharesFrom)} · Endre
+          </Text>
+        </Pressable>
       )}
       <Text style={[styles.amount, { color: palette.text }]}>{format.amount(total)}</Text>
       {rows.map((row) => (
@@ -518,14 +529,10 @@ function SharesCard(props: {
           <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(row.nok)}</Text>
         </View>
       ))}
-      <Pressable
-        onPress={() => {
-          router.push('/spending/checkpoint');
-        }}
-        accessibilityRole="button"
-        hitSlop={8}
-      >
-        <Text style={[styles.action, { color: palette.accent }]}>Marker oppgjør</Text>
+      <Pressable onPress={openCheckpoint} accessibilityRole="button" hitSlop={8}>
+        <Text style={[styles.action, { color: palette.accent }]}>
+          {overview.sharesFrom === null ? 'Marker oppgjør' : 'Endre oppgjør'}
+        </Text>
       </Pressable>
     </View>
   );
