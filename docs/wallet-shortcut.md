@@ -49,6 +49,11 @@ link arrives, and from Settings → Apple Pay) lists the steps:
 3. Search for **Registrer Amex-betaling** and pick it. Tap **Forhandler** → Shortcut Input →
    **Merchant**, then **Beløp** → Shortcut Input → **Amount**.
 
+Pick the variables, never type: tap the empty field → **Shortcut Input**, then tap that chip and
+choose **Merchant** (and **Amount** in the other field). A right field shows the chip with a small
+icon in front; plain blue words without an icon are typed text and send the word itself. Running
+the automation with ▶ sends no payment, so the app says there is nothing to register.
+
 If **Shortcut Input** offers no Merchant and Amount, the trigger is the wrong one. The phone's
 language does not matter: the action's fields have the same names, and the parser reads amounts in
 Norwegian and English formats. The action appears in the search only after the app has been opened
@@ -56,6 +61,10 @@ once.
 
 The action needs a build made after it was added (a new development build or TestFlight). Expo Go
 has neither the action nor the `amexbutikker` scheme.
+
+The trigger cannot tell an approved payment from a declined one, so a declined card is answered
+by hand: **Kortet ble avvist** on the payment screen saves a Nei for the place and takes the amount
+out of Bonus.
 
 Check on a phone:
 

@@ -13,7 +13,8 @@ import { usePalette } from '../ui/theme';
 const STEPS = [
   'Trykk Åpne Snarveier, gå til Automatisering og trykk +. Velg Wallet-utløseren: «Når jeg trykker på et Wallet-kort eller -pass» (engelsk: «When I tap a Wallet card or pass»; på eldre iOS heter den Transaksjon). Ikke «Når jeg får en varsling».',
   'Velg bare Amex-kortet ditt, la butikker og kategorier stå på alle, velg Kjør umiddelbart og trykk Neste.',
-  'Søk etter «Registrer Amex-betaling» og velg den. Trykk Forhandler og velg Snarvei-inndata → Forhandler (Merchant), så Beløp → Beløp (Amount). Trykk Ferdig.',
+  'Søk etter «Registrer Amex-betaling» og velg den. Trykk det tomme Forhandler-feltet, velg Snarvei-inndata (Shortcut Input), trykk så på den blå brikken og velg Forhandler (Merchant). Gjør det samme for Beløp → Beløp (Amount). Ikke skriv noe selv: brikkene skal ha et lite ikon foran seg. Trykk Ferdig.',
+  'Ferdig. ▶ (prøvekjøring) sier at det ikke er noen betaling: Snarveier fyller inn butikk og beløp først når du betaler med kortet.',
 ] as const;
 
 /** iOS has no way for an app to make the automation, and the phone's language does not matter. */
@@ -23,7 +24,7 @@ const NOTE =
 /** Optional: a second automation for the other cards, so the app can ask "Tok de ikke Amex?". */
 const OTHER_STEPS = [
   'Lag en ny Wallet-automatisering på samme måte og velg de andre kortene dine.',
-  'Søk etter «Registrer annen betaling». Trykk Forhandler og velg Forhandler.',
+  'Søk etter «Registrer annen betaling». Trykk Forhandler → Snarvei-inndata → trykk brikken og velg Forhandler (Merchant).',
 ] as const;
 
 /** The app cannot remove an automation; the user does it in Snarveier. */
