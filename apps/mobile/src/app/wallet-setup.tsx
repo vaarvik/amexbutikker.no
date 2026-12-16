@@ -11,21 +11,25 @@ import { usePalette } from '../ui/theme';
  * no link to type. iOS lets only the user create an automation.
  */
 const STEPS = [
-  'Trykk Åpne Snarveier, gå til Automatisering og trykk +. Velg Transaksjon.',
-  'Velg Amex-kortet ditt og Kjør umiddelbart, og trykk Neste.',
-  'Søk etter «Registrer Amex-betaling» og velg den. Trykk Forhandler og velg Forhandler, så Beløp og velg Beløp.',
+  'Trykk Åpne Snarveier, gå til Automatisering og trykk +. Velg Wallet-utløseren: «Når jeg trykker på et Wallet-kort eller -pass» (engelsk: «When I tap a Wallet card or pass»; på eldre iOS heter den Transaksjon). Ikke «Når jeg får en varsling».',
+  'Velg bare Amex-kortet ditt, la butikker og kategorier stå på alle, velg Kjør umiddelbart og trykk Neste.',
+  'Søk etter «Registrer Amex-betaling» og velg den. Trykk Forhandler og velg Snarvei-inndata → Forhandler (Merchant), så Beløp → Beløp (Amount). Trykk Ferdig.',
 ] as const;
+
+/** iOS has no way for an app to make the automation, and the phone's language does not matter. */
+const NOTE =
+  'iOS lar ingen apper lage automatiseringen for deg, så dette gjør du én gang selv. Språket på telefonen spiller ingen rolle; appen leser beløpet både på norsk og engelsk. Finner du ikke handlingen, åpne appen én gang og søk igjen.';
 
 /** Optional: a second automation for the other cards, so the app can ask "Tok de ikke Amex?". */
 const OTHER_STEPS = [
-  'Lag en ny Transaksjon-automatisering og velg de andre kortene dine.',
+  'Lag en ny Wallet-automatisering på samme måte og velg de andre kortene dine.',
   'Søk etter «Registrer annen betaling». Trykk Forhandler og velg Forhandler.',
 ] as const;
 
 /** The app cannot remove an automation; the user does it in Snarveier. */
 const REMOVE_STEPS = [
   'Åpne Snarveier og gå til Automatisering.',
-  'Sveip til venstre på Transaksjon-automatiseringene og trykk Slett.',
+  'Sveip til venstre på Wallet-automatiseringene og trykk Slett.',
 ] as const;
 
 function close() {
@@ -147,6 +151,7 @@ function SetUp() {
       </Text>
 
       <Steps steps={STEPS} />
+      <Text style={[styles.body, muted]}>{NOTE}</Text>
 
       <Text style={[styles.subtitle, text]}>Valgfritt: andre kort</Text>
       <Text style={[styles.body, muted]}>

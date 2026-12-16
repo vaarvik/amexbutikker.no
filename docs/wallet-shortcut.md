@@ -37,10 +37,18 @@ link above, so no one types a URL. iOS lets only the user create an automation, 
 by hand. The setup screen (from the prompt on Steder, shown until **Det er satt opp** or a payment
 link arrives, and from Settings → Apple Pay) lists the steps:
 
-1. Snarveier → **Automatisering** → **+** → **Transaksjon**.
-2. Tick the Amex card, choose **Kjør umiddelbart**, then **Neste**.
-3. Search for **Registrer Amex-betaling** and pick it. Tap **Forhandler** and choose the trigger's
-   Forhandler, then **Beløp** and choose Beløp.
+1. Snarveier → **Automatisering** → **+** → the Wallet trigger, **When I tap a Wallet card or
+   pass** (iOS 17 called it **Transaction** / **Transaksjon**). Not **When I receive a
+   notification**.
+2. Tick only the Amex card, leave merchants and categories on all, choose **Run Immediately**
+   (**Kjør umiddelbart**), then **Next**.
+3. Search for **Registrer Amex-betaling** and pick it. Tap **Forhandler** → Shortcut Input →
+   **Merchant**, then **Beløp** → Shortcut Input → **Amount**.
+
+If **Shortcut Input** offers no Merchant and Amount, the trigger is the wrong one. The phone's
+language does not matter: the action's fields have the same names, and the parser reads amounts in
+Norwegian and English formats. The action appears in the search only after the app has been opened
+once.
 
 The action needs a build made after it was added (a new development build or TestFlight). Expo Go
 has neither the action nor the `amexbutikker` scheme.
