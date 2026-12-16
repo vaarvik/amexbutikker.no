@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import type { HouseholdStatus } from '../../households/households.model';
-import type { SpendingMember } from '../../spending/spending.model';
 import type { SpendingOverview } from '../../spending/spending.ports';
 import { QrCode } from '../../ui/qr-code';
 import { useServices } from '../../ui/services';
@@ -19,34 +18,21 @@ import { MEMBER_NAME_MAX_LENGTH } from '../../spending/spending.model';
 import { STATUS_COLORS, usePalette } from '../../ui/theme';
 
 /** "Ditt navn": how the other phones show who paid. Saved when the field is left. */
-function NameField() {
+function NameField(props: { readonly version: number }) {
+  const { version } = props;
   const { spending, households } = useServices();
   const palette = usePalette();
   const [name, setName] = useState('');
   const [saved, setSaved] = useState('');
-  // Named members this phone could be: its owner's old phone or web app.
-  const [others, setOthers] = useState<readonly SpendingMember[]>([]);
-
   const show = (overview: SpendingOverview) => {
     const mine = overview.members.find((member) => member.id === overview.me)?.name ?? '';
     setName(mine);
     setSaved(mine);
-    setOthers(mine === '' ? overview.members.filter((member) => member.id !== overview.me) : []);
   };
 
   useEffect(() => {
     void spending.overview().then(show);
-  }, [spending]);
-
-  const become = (id: string) => {
-    void spending
-      .becomeMember(id)
-      .then((overview) => {
-        show(overview);
-        return households.sync();
-      })
-      .catch(() => undefined);
-  };
+  }, [spending, version]);
 
   const save = () => {
     if (name.trim() === '' || name.trim() === saved) {
@@ -83,31 +69,113 @@ function NameField() {
       <Text style={[styles.hint, { color: palette.muted }]}>
         {saved === '' ? 'Vises på kjøpene du betaler.' : 'Lagret. Vises på kjøpene du betaler.'}
       </Text>
-      {others.length === 0 ? null : (
-        <>
-          <Text style={[styles.label, { color: palette.muted }]}>
-            Ny telefon? Velg deg selv, så blir kjøpene dine samlet
-          </Text>
-          {others.map((member) => (
-            <Pressable
-              key={member.id}
-              onPress={() => {
-                become(member.id);
-              }}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.button,
-                styles.outlined,
-                { borderColor: palette.accent, opacity: pressed ? 0.5 : 1 },
-              ]}
-            >
-              <Text style={[styles.buttonText, { color: palette.accent }]}>
-                Jeg er {member.name}
+    </View>
+  );
+}
+
+/**
+ * Everyone in Bonus with what they paid. "Jeg er denne" makes this phone that person (a new
+ * phone taking over an old one; this phone's purchases move along). "Fjern" drops a member that
+ * paid nothing. Both ask for a second tap.
+ */
+function PeopleList(props: { readonly onChange: () => void }) {
+  const { spending, households, spendingPresenter: format } = useServices();
+  const palette = usePalette();
+  const [overview, setOverview] = useState<SpendingOverview | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+
+  useEffect(() => {
+    void spending.overview().then(setOverview);
+  }, [spending]);
+
+  if (overview === null || overview.people.length < 2) {
+    return null;
+  }
+
+  const act = (key: string, action: () => Promise<SpendingOverview>) => {
+    if (armed !== key) {
+      setArmed(key);
+      return;
+    }
+    setArmed(null);
+    void action()
+      .then((next) => {
+        setOverview(next);
+        props.onChange();
+        return households.sync();
+      })
+      .catch(() => undefined);
+  };
+
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: palette.muted }]}>Personer og telefoner</Text>
+      {overview.people.map((person) => {
+        const me = person.id === overview.me;
+        const label =
+          person.name !== ''
+            ? me
+              ? `${person.name} (denne telefonen)`
+              : person.name
+            : me
+              ? 'Denne telefonen'
+              : 'Annen telefon';
+        const become = `become:${person.id}`;
+        const remove = `remove:${person.id}`;
+        return (
+          <View
+            key={person.id}
+            style={[styles.person, { backgroundColor: palette.card, borderColor: palette.border }]}
+          >
+            <View style={styles.personText}>
+              <Text style={[styles.personName, { color: palette.text }]}>{label}</Text>
+              <Text style={[styles.hint, { color: palette.muted }]}>
+                {person.purchaseCount === 0
+                  ? 'Ingen kjøp'
+                  : `${format.amount(person.paidNok)} · ${String(person.purchaseCount)} kjøp`}
               </Text>
-            </Pressable>
-          ))}
-        </>
-      )}
+            </View>
+            {me ? null : (
+              <View style={styles.personActions}>
+                <Pressable
+                  onPress={() => {
+                    act(become, () => spending.becomeMember(person.id));
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    armed === become ? `Trykk igjen: jeg er ${label}` : `Jeg er ${label}`
+                  }
+                  hitSlop={6}
+                >
+                  <Text style={[styles.action, { color: palette.accent }]}>
+                    {armed === become ? 'Sikker? Trykk igjen' : 'Jeg er denne'}
+                  </Text>
+                </Pressable>
+                {person.purchaseCount > 0 ? null : (
+                  <Pressable
+                    onPress={() => {
+                      act(remove, () => spending.removeMember(person.id));
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      armed === remove ? `Trykk igjen for å fjerne ${label}` : `Fjern ${label}`
+                    }
+                    hitSlop={6}
+                  >
+                    <Text style={[styles.action, { color: STATUS_COLORS.rejected }]}>
+                      {armed === remove ? 'Fjerne? Trykk igjen' : 'Fjern'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </View>
+        );
+      })}
+      <Text style={[styles.hint, { color: palette.muted }]}>
+        «Jeg er denne» flytter denne telefonens kjøp over til den personen. Bruk det når du har
+        byttet telefon eller gått fra nettappen til appen.
+      </Text>
     </View>
   );
 }
@@ -170,6 +238,8 @@ export default function HouseholdScreen() {
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Bumped when someone becomes another person, so the name field reads it again.
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     void households.status().then(setStatus);
@@ -237,7 +307,12 @@ export default function HouseholdScreen() {
               ? 'Bare deg så langt'
               : `${String(status.memberCount)} telefoner deler Bonus`}
           </Text>
-          <NameField />
+          <NameField version={version} />
+          <PeopleList
+            onChange={() => {
+              setVersion((current) => current + 1);
+            }}
+          />
           <Text style={[styles.body, muted]}>
             {native
               ? 'Den andre skanner koden med kameraet på sin telefon.'
@@ -304,4 +379,17 @@ const styles = StyleSheet.create({
     fontSize: 17,
   },
   hint: { fontSize: 13 },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  personText: { flex: 1, gap: 2 },
+  personName: { fontSize: 16, fontWeight: '600' },
+  personActions: { alignItems: 'flex-end', gap: 8 },
+  action: { fontSize: 15, fontWeight: '600' },
 });

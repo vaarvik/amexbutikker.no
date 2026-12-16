@@ -14,6 +14,7 @@ import type {
   MilestoneProgressCalculator,
   NewMilestone,
   NewPurchase,
+  PersonTotal,
   PurchaseUpdate,
   SpendingOverview,
   SpendingChangeNotifier,
@@ -128,7 +129,7 @@ export class StoredSpendingService implements SpendingService {
   public async becomeMember(id: string): Promise<SpendingOverview> {
     const state = await this.storage.find();
     const old = await this.me.current();
-    if (id === old || !state.members.some((member) => member.id === id)) {
+    if (id === old || !this.knows(state, id)) {
       return this.present(state);
     }
     await this.me.adopt(id);
@@ -142,6 +143,15 @@ export class StoredSpendingService implements SpendingService {
           split: purchase.split,
         })),
     );
+  }
+
+  public async removeMember(id: string): Promise<SpendingOverview> {
+    const state = await this.storage.find();
+    const paid = state.entries.some((entry) => entry.kind === 'purchase' && entry.paidBy === id);
+    if (paid || id === (await this.me.current())) {
+      return this.present(state);
+    }
+    return this.change(() => [{ kind: 'member_removed', memberId: id }]);
   }
 
   public setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview> {
@@ -235,7 +245,33 @@ export class StoredSpendingService implements SpendingService {
       me,
       members: state.members,
       shares: this.shares.calculate(purchases, state.members, me, state.sharesFrom),
+      people: this.people(purchases, state, me),
       sharesFrom: state.sharesFrom,
     };
+  }
+
+  private people(purchases: readonly Purchase[], state: SpendingState, me: string): PersonTotal[] {
+    const ids = [
+      me,
+      ...state.members.map((member) => member.id),
+      ...purchases.flatMap((purchase) => purchase.paidBy ?? []),
+    ].filter((id, index, all) => all.indexOf(id) === index);
+    return ids.map((id) => {
+      const paid = purchases.filter((purchase) => purchase.paidBy === id);
+      return {
+        id,
+        name: state.members.find((member) => member.id === id)?.name ?? '',
+        paidNok: paid.reduce((total, purchase) => total + purchase.amountNok, 0),
+        purchaseCount: paid.length,
+      };
+    });
+  }
+
+  /** A named member or a phone that paid something. */
+  private knows(state: SpendingState, id: string): boolean {
+    return (
+      state.members.some((member) => member.id === id) ||
+      state.entries.some((entry) => entry.kind === 'purchase' && entry.paidBy === id)
+    );
   }
 }

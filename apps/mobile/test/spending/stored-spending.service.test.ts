@@ -4,7 +4,7 @@ import { KeyValueSpendingStorage } from '../../src/spending/key-value-spending.s
 import { MapKeyValueStorage } from '../shared/mobile-test.data';
 import type { SpendingChange } from '../../src/spending/spending.model';
 import type { SpendingChangeNotifier } from '../../src/spending/spending.ports';
-import { FixedLocalDateProvider, spendingService } from './spending-test.data';
+import { FixedLocalDateProvider, purchase, spendingService } from './spending-test.data';
 
 function card(id: string, goals: Card['goals']): Card {
   return {
@@ -421,6 +421,78 @@ describe('StoredSpendingService members', () => {
     expect((await service.recordPurchase({ date: '2026-11-07', amountNok: 5 })).paidBy).toBe(
       'old-web',
     );
+  });
+
+  it('lists everyone with what they paid, this phone first', async () => {
+    const { service } = setup();
+    await service.receive([
+      {
+        id: 'n1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'member_named',
+        member: { id: 'kari', name: 'Karoline' },
+      },
+      {
+        id: 'e1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'entry_added',
+        entry: {
+          ...purchase('2026-11-06', 900, 'old-1'),
+          paidBy: 'old-web',
+        },
+      },
+    ]);
+    await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+
+    const { people } = await service.overview();
+
+    expect(people).toEqual([
+      { id: 'me', name: '', paidNok: 100, purchaseCount: 1 },
+      { id: 'kari', name: 'Karoline', paidNok: 0, purchaseCount: 0 },
+      { id: 'old-web', name: '', paidNok: 900, purchaseCount: 1 },
+    ]);
+  });
+
+  it('becomes an unnamed phone that paid, taking over its purchases', async () => {
+    const { service } = setup();
+    await service.receive([
+      {
+        id: 'e1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'entry_added',
+        entry: { ...purchase('2026-11-06', 900, 'old-1'), paidBy: 'old-web' },
+      },
+    ]);
+    await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+
+    const overview = await service.becomeMember('old-web');
+
+    expect(overview.me).toBe('old-web');
+    expect(overview.people).toEqual([{ id: 'old-web', name: '', paidNok: 1000, purchaseCount: 2 }]);
+  });
+
+  it('removes a member without purchases, but never a payer or this phone', async () => {
+    const { service } = setup();
+    await service.receive([
+      {
+        id: 'n1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'member_named',
+        member: { id: 'spare', name: 'Test' },
+      },
+      {
+        id: 'e1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'entry_added',
+        entry: { ...purchase('2026-11-06', 900, 'old-1'), paidBy: 'old-web' },
+      },
+    ]);
+
+    await service.removeMember('old-web');
+    await service.removeMember('me');
+    const overview = await service.removeMember('spare');
+
+    expect(overview.people.map((person) => person.id)).toEqual(['me', 'old-web']);
   });
 
   it('stays itself for an unknown member or its own id', async () => {

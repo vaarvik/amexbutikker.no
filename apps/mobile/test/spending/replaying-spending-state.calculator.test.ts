@@ -193,6 +193,23 @@ describe('ReplayingSpendingStateCalculator', () => {
     ]);
   });
 
+  it('removes a member and lets naming bring it back', () => {
+    const named = calculator.apply(EMPTY_SPENDING_STATE, [
+      { id: 'n1', at: AT, kind: 'member_named', member: { id: 'a', name: 'Jo' } },
+      { id: 'n2', at: AT, kind: 'member_named', member: { id: 'b', name: 'Kari' } },
+      { id: 'r1', at: AT, kind: 'member_removed', memberId: 'a' },
+    ]);
+    const back = calculator.apply(named, [
+      { id: 'n3', at: AT, kind: 'member_named', member: { id: 'a', name: 'Johann' } },
+    ]);
+
+    expect(named.members).toEqual([{ id: 'b', name: 'Kari' }]);
+    expect(back.members).toEqual([
+      { id: 'b', name: 'Kari' },
+      { id: 'a', name: 'Johann' },
+    ]);
+  });
+
   it('adds a member and renames it', () => {
     const state = calculator.apply(EMPTY_SPENDING_STATE, [
       { id: 'n1', at: AT, kind: 'member_named', member: { id: 'a', name: 'Jo' } },

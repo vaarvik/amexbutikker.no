@@ -114,6 +114,11 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
               )
             : [...state.members, change.member],
         };
+      case 'member_removed':
+        return {
+          ...state,
+          members: state.members.filter((member) => member.id !== change.memberId),
+        };
       case 'shares_checkpointed':
         return { ...state, sharesFrom: change.date };
       case 'milestone_removed':

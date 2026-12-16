@@ -267,6 +267,8 @@ export interface YearSpending {
  * - `purchase_updated`: who paid and whether it is shared, and, when given, a corrected amount,
  *   date, place or note; the latest wins. Phones on older versions ignore the corrections.
  * - `member_named`: a phone's owner names themselves; the latest wins.
+ * - `member_removed`: a member with no purchases leaves the list; naming it again brings it back.
+ *   Phones on older versions skip it.
  * - `shares_checkpointed`: Fordeling starts on `date` (inclusive); purchases are kept. Latest wins.
  */
 export type SpendingChange = { readonly id: string; readonly at: string } & (
@@ -293,6 +295,7 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
       readonly confirmed?: true;
     }
   | { readonly kind: 'member_named'; readonly member: SpendingMember }
+  | { readonly kind: 'member_removed'; readonly memberId: string }
   | { readonly kind: 'shares_checkpointed'; readonly date: LocalDate }
 );
 
@@ -326,5 +329,6 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
     confirmed: z.literal(true).exactOptional(),
   }),
   z.object({ ...changeBase, kind: z.literal('member_named'), member: SpendingMemberSchema }),
+  z.object({ ...changeBase, kind: z.literal('member_removed'), memberId: z.string().min(1) }),
   z.object({ ...changeBase, kind: z.literal('shares_checkpointed'), date: LocalDateSchema }),
 ]);

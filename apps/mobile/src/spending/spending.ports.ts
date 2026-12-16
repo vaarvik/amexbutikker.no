@@ -145,10 +145,24 @@ export interface SpendingOverview {
   /** Null with fewer than two members. */
   readonly shares: SpendingShares | null;
   /**
+   * Everyone in Bonus: this phone first, then the named members and anyone else who paid, with
+   * everything they paid (all time, every split).
+   */
+  readonly people: readonly PersonTotal[];
+  /**
    * Fordeling starts on this day (inclusive). Null: all purchases. Purchases themselves are
    * unchanged — only the household totals after an oppgjør.
    */
   readonly sharesFrom: LocalDate | null;
+}
+
+/** One person (or unnamed phone) in Bonus and what they paid. */
+export interface PersonTotal {
+  readonly id: string;
+  /** Empty when the phone's owner has not named themselves. */
+  readonly name: string;
+  readonly paidNok: number;
+  readonly purchaseCount: number;
 }
 
 /** Everything the Bonus tab does. Every change returns the new overview. */
@@ -165,10 +179,12 @@ export interface SpendingService {
   /** Names this phone's member, as the other phones in the household see it. */
   nameMe(name: string): Promise<SpendingOverview>;
   /**
-   * "Jeg er Johann" on a new phone: this phone becomes that named member, and the purchases it
-   * paid as its old member move along. Does nothing for an id no member has.
+   * "Jeg er Johann" on a new phone: this phone becomes that member (named, or a phone that paid),
+   * and the purchases it paid as its old member move along. Does nothing for an unknown id.
    */
   becomeMember(id: string): Promise<SpendingOverview>;
+  /** Takes a member with no purchases out of the list. Does nothing for this phone or a payer. */
+  removeMember(id: string): Promise<SpendingOverview>;
   /**
    * Marks an oppgjør: Fordeling counts from `date` (inclusive) and shows zero for earlier
    * purchases. The purchases stay; only the household totals reset.
