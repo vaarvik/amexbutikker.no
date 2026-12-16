@@ -10,7 +10,12 @@ import type { PlacesApiClient } from '../places/places.ports';
 import type { Purchase } from '../spending/spending.model';
 import type { SpendingService } from '../spending/spending.ports';
 import type { PaymentOutcome, WalletPayment } from './payments.model';
-import type { AskedPlaceStorage, HandledPaymentStorage, PaymentService } from './payments.ports';
+import type {
+  AskedPlaceStorage,
+  HandledPaymentStorage,
+  PaymentService,
+  PurchaseReminder,
+} from './payments.ports';
 
 export interface MatchingPaymentServiceConfig {
   /** The same merchant and amount again within this time is the same payment. */
@@ -34,6 +39,7 @@ export class MatchingPaymentService implements PaymentService {
     private readonly handled: HandledPaymentStorage,
     private readonly asked: AskedPlaceStorage,
     private readonly clock: Clock,
+    private readonly reminder: PurchaseReminder,
     private readonly config: MatchingPaymentServiceConfig,
   ) {}
 
@@ -52,7 +58,12 @@ export class MatchingPaymentService implements PaymentService {
             amountNok: payment.amountNok,
             merchant: payment.merchant,
             source: 'wallet',
+            // Privat or Felles is the payer's to say; until then it is neither.
+            unconfirmed: true,
           });
+    if (purchase !== null) {
+      await this.reminder.remind(purchase);
+    }
     return this.retry(payment.merchant, purchase);
   }
 
@@ -72,6 +83,7 @@ export class MatchingPaymentService implements PaymentService {
     const change = await this.places.submitReport(placeId, { result, via: 'wallet' });
     if (result === 'rejected' && purchase !== null) {
       await this.spending.removeEntry(purchase.id);
+      await this.reminder.cancel(purchase.id);
     }
     return change;
   }

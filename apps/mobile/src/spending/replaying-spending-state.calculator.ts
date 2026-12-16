@@ -90,8 +90,9 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
             if (entry.kind !== 'purchase' || entry.id !== change.entryId) {
               return entry;
             }
-            const { note, ...rest } = entry;
+            const { note, unconfirmed, ...rest } = entry;
             const nextNote = change.note === undefined ? note : change.note;
+            const stillUnconfirmed = unconfirmed === true && change.confirmed !== true;
             return {
               ...rest,
               paidBy: change.paidBy,
@@ -100,6 +101,7 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
               ...(change.amountNok === undefined ? {} : { amountNok: change.amountNok }),
               ...(change.merchant === undefined ? {} : { merchant: change.merchant }),
               ...(nextNote === undefined || nextNote === null ? {} : { note: nextNote }),
+              ...(stillUnconfirmed ? { unconfirmed: true } : {}),
             };
           }),
         };

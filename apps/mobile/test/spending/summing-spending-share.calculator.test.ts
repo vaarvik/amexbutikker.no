@@ -40,6 +40,7 @@ describe('SummingSpendingShareCalculator', () => {
         { member: JO, paidSharedNok: 600, privateNok: 0 },
         { member: KARI, paidSharedNok: 200, privateNok: 50 },
       ],
+      unconfirmedNok: 0,
       unassignedNok: 70,
     });
   });
@@ -89,6 +90,7 @@ describe('SummingSpendingShareCalculator', () => {
         { member: JO, paidSharedNok: 200, privateNok: 0 },
         { member: KARI, paidSharedNok: 0, privateNok: 80 },
       ],
+      unconfirmedNok: 0,
       unassignedNok: 0,
     });
   });
@@ -107,7 +109,23 @@ describe('SummingSpendingShareCalculator', () => {
         { member: JO, paidSharedNok: 0, privateNok: 0 },
         { member: KARI, paidSharedNok: 0, privateNok: 0 },
       ],
+      unconfirmedNok: 0,
       unassignedNok: 0,
+    });
+  });
+
+  it('counts a purchase nobody has chosen Privat or Felles for on its own', () => {
+    const open = { ...paid(300, 'kari'), unconfirmed: true as const };
+
+    const shares = calculator.calculate([paid(100, 'jo'), open], [JO, KARI], 'jo');
+
+    expect(shares).toMatchObject({
+      sharedNok: 100,
+      unconfirmedNok: 300,
+      members: [
+        { member: JO, paidSharedNok: 100, privateNok: 0 },
+        { member: KARI, paidSharedNok: 0, privateNok: 0 },
+      ],
     });
   });
 });

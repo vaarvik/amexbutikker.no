@@ -12,6 +12,10 @@ and the app does the rest (`apps/mobile/src/app/paid.tsx`, `apps/mobile/src/paym
 
 1. **Amount → Bonus.** With an amount in kroner, a `wallet` purchase is saved on the phone. The
    amount is never sent anywhere. Amounts in another currency are left out.
+   Privat or Felles is left unchosen (**Ikke valgt**, `unconfirmed`): the screen asks for it and
+   a note. Unanswered, one local notification asks again after five minutes
+   (`ExpoPurchaseReminderNotifier`); after that the purchase stays **Ikke valgt**, counted on its
+   own line in Fordeling until someone picks.
 2. **Merchant → place.** The merchant name and the phone's position go to
    `POST /v1/match/payment`. The API strips processor prefixes and company forms
    (`RegexMerchantNameParser`) and matches like a shared place (`TrigramGeoPlaceMatcher`). The

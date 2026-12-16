@@ -308,6 +308,32 @@ describe('StoredSpendingService members', () => {
     expect(purchase).toMatchObject({ paidBy: 'me', split: 'private' });
   });
 
+  it('records an unconfirmed purchase and confirms it when the split is chosen', async () => {
+    const { service } = setup();
+    const purchase = await service.recordPurchase({
+      date: '2026-11-07',
+      amountNok: 100,
+      split: 'private',
+      unconfirmed: true,
+    });
+    expect(purchase).toMatchObject({ split: 'shared', unconfirmed: true });
+
+    const noted = await service.updatePurchase(purchase.id, {
+      paidBy: 'me',
+      split: 'shared',
+      note: 'Middag',
+    });
+    expect(noted.purchases[0]?.unconfirmed).toBe(true);
+
+    const chosen = await service.updatePurchase(purchase.id, {
+      paidBy: 'me',
+      split: 'private',
+      confirmed: true,
+    });
+    expect(chosen.purchases[0]?.unconfirmed).toBeUndefined();
+    expect(chosen.purchases[0]?.split).toBe('private');
+  });
+
   it('changes who paid and whom it is for', async () => {
     const { service } = setup();
     const purchase = await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });

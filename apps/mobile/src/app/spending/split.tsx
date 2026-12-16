@@ -13,7 +13,7 @@ import { usePalette } from '../../ui/theme';
  * amount, date, place and note (saved with Lagre).
  */
 export default function PurchaseSplitScreen() {
-  const { spending, households, spendingPresenter: format } = useServices();
+  const { spending, households, purchaseReminder, spendingPresenter: format } = useServices();
   const palette = usePalette();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [overview, setOverview] = useState<SpendingOverview | null>(null);
@@ -67,6 +67,9 @@ export default function PurchaseSplitScreen() {
       .updatePurchase(purchase.id, change)
       .then((next) => {
         setOverview(next);
+        if (change.confirmed === true) {
+          void purchaseReminder.cancel(purchase.id);
+        }
         void households.sync().catch(() => undefined);
         done?.();
       })
@@ -115,12 +118,17 @@ export default function PurchaseSplitScreen() {
           }}
         />
       </Field>
-      <Field label="Hvem er det for">
-        <Choice
-          value={purchase.split}
+      <Field
+        label="Hvem er det for"
+        {...(purchase.unconfirmed === true ? { hint: 'Ikke valgt ennå.' } : {})}
+      >
+        <Choice<PurchaseSplit | 'none'>
+          value={purchase.unconfirmed === true ? 'none' : purchase.split}
           options={SPLIT_OPTIONS}
-          onChange={(split: PurchaseSplit) => {
-            update({ paidBy: who.paidBy, split });
+          onChange={(split) => {
+            if (split !== 'none') {
+              update({ paidBy: who.paidBy, split, confirmed: true });
+            }
           }}
         />
       </Field>

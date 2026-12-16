@@ -32,7 +32,9 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
       return null;
     }
     const known = purchases.filter((purchase) => purchase.paidBy !== null);
-    const counted = from === null ? known : known.filter((purchase) => purchase.date >= from);
+    const inPeriod = from === null ? known : known.filter((purchase) => purchase.date >= from);
+    // Not chosen yet: neither Felles nor anyone's own until someone picks.
+    const counted = inPeriod.filter((purchase) => purchase.unconfirmed !== true);
     const sharedNok = this.sum(counted.filter((purchase) => purchase.split === 'shared'));
     const shares = everyone.map((member): MemberShare => {
       const paid = counted.filter((purchase) => purchase.paidBy === member.id);
@@ -44,6 +46,7 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
     });
     return {
       sharedNok,
+      unconfirmedNok: this.sum(inPeriod.filter((purchase) => purchase.unconfirmed === true)),
       members: shares,
       unassignedNok: this.sum(
         (from === null ? purchases : purchases.filter((purchase) => purchase.date >= from)).filter(

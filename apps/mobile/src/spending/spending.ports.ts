@@ -103,6 +103,8 @@ export interface NewPurchase {
   readonly source?: SpendingSource;
   /** Defaults to `private`. Paid by this phone's member. */
   readonly split?: PurchaseSplit;
+  /** Privat or Felles is not chosen yet (Apple Pay); `split` is then ignored. */
+  readonly unconfirmed?: true;
 }
 
 /** A change to who paid a purchase and whom it is for. */
@@ -116,6 +118,8 @@ export interface PurchaseUpdate {
   readonly merchant?: string | null;
   /** Null or blank removes the note. */
   readonly note?: string | null;
+  /** The person chose `split`: an unconfirmed purchase becomes confirmed. */
+  readonly confirmed?: true;
 }
 
 export interface NewMilestone {

@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useServices } from './services';
 
 /**
- * Handles taps on visit notifications. "Det funket" / "Ble avvist" send the report, then open
+ * Handles taps on visit and purchase notifications. "Det funket" / "Ble avvist" send the report, then open
  * the place; a plain tap opens the place; "Prøvde ikke" opens nothing. A list of likely places
  * opens the pick screen. Renders nothing.
  * Native only: the root layout leaves it out on the web.
@@ -27,6 +27,11 @@ export function VisitNotificationRouter() {
     Notifications.clearLastNotificationResponse();
 
     const data = response.notification.request.content.data;
+    // "Privat eller felles?" after an Apple Pay payment: open the purchase.
+    if (data?.kind === 'purchase' && typeof data.purchaseId === 'string') {
+      router.push({ pathname: '/spending/split', params: { id: data.purchaseId } });
+      return;
+    }
     if (data?.kind === 'pick' && typeof data.candidates === 'string') {
       router.push({ pathname: '/visit', params: { candidates: data.candidates } });
       return;

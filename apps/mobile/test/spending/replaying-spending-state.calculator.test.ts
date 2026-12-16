@@ -155,6 +155,23 @@ describe('ReplayingSpendingStateCalculator', () => {
     ]);
   });
 
+  it('keeps a purchase unconfirmed until a change confirms it', () => {
+    const start: SpendingState = {
+      ...EMPTY_SPENDING_STATE,
+      entries: [{ ...purchase('2026-11-01', 100, 'p1'), unconfirmed: true }],
+    };
+    const base = { at: AT, kind: 'purchase_updated', entryId: 'p1', paidBy: 'a' } as const;
+
+    const moved = calculator.apply(start, [{ ...base, id: 'u1', split: 'shared' }]);
+    const chosen = calculator.apply(moved, [
+      { ...base, id: 'u2', split: 'private', confirmed: true },
+    ]);
+
+    expect(moved.entries[0]).toMatchObject({ unconfirmed: true });
+    expect(chosen.entries[0]).not.toHaveProperty('unconfirmed');
+    expect(chosen.entries[0]).toMatchObject({ split: 'private' });
+  });
+
   it('sets, keeps and removes a purchase note', () => {
     const start: SpendingState = {
       ...EMPTY_SPENDING_STATE,

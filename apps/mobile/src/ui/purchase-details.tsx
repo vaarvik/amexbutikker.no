@@ -7,28 +7,35 @@ import { useServices } from './services';
 import { usePalette } from './theme';
 
 /**
- * Right after a card payment: whether it was private or shared (saved on tap) and a note (saved
- * when the field is left). The same as tapping the purchase in Bonus.
+ * Right after a card payment: Privat or Felles (saved on tap, which answers the purchase) and a
+ * note (saved when the field is left). Unanswered, the purchase stays "Ikke valgt", and a
+ * reminder comes once.
  */
 export function PurchaseDetails(props: { readonly purchase: Purchase }) {
-  const { spending, households } = useServices();
+  const { spending, households, purchaseReminder } = useServices();
   const palette = usePalette();
   const { purchase } = props;
-  const [split, setSplit] = useState<PurchaseSplit>(purchase.split);
+  const [split, setSplit] = useState<PurchaseSplit | null>(
+    purchase.unconfirmed === true ? null : purchase.split,
+  );
   const [note, setNote] = useState(purchase.note ?? '');
   const [saved, setSaved] = useState(purchase.note ?? '');
   const [error, setError] = useState<string | null>(null);
 
-  const save = (next: { readonly split: PurchaseSplit; readonly note: string }) => {
+  const save = (next: { readonly split: PurchaseSplit | null; readonly note: string }) => {
     setError(null);
     spending
       .updatePurchase(purchase.id, {
         paidBy: purchase.paidBy,
-        split: next.split,
+        split: next.split ?? purchase.split,
         note: next.note.trim() === '' ? null : next.note,
+        ...(next.split === null ? {} : { confirmed: true as const }),
       })
       .then(() => {
         setSaved(next.note);
+        if (next.split !== null) {
+          void purchaseReminder.cancel(purchase.id);
+        }
         void households.sync().catch(() => undefined);
       })
       .catch(() => {
@@ -38,11 +45,19 @@ export function PurchaseDetails(props: { readonly purchase: Purchase }) {
 
   return (
     <View style={styles.box}>
-      <Field label="Hvem er det for">
-        <Choice
-          value={split}
+      <Field
+        label="Hvem er det for"
+        {...(split === null
+          ? { hint: 'Ikke valgt ennå. Du får en påminnelse om fem minutter.' }
+          : {})}
+      >
+        <Choice<PurchaseSplit | 'none'>
+          value={split ?? 'none'}
           options={SPLIT_OPTIONS}
-          onChange={(next: PurchaseSplit) => {
+          onChange={(next) => {
+            if (next === 'none') {
+              return;
+            }
             setSplit(next);
             save({ split: next, note });
           }}

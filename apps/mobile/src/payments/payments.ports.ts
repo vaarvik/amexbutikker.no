@@ -63,3 +63,25 @@ export interface WalletSetupStorage {
   find(): Promise<WalletSetupState>;
   save(state: WalletSetupState): Promise<void>;
 }
+
+/**
+ * "Privat eller felles?" a while after an Apple Pay payment nobody answered. One reminder per
+ * purchase; after that the purchase stays unconfirmed.
+ */
+export interface PurchaseReminder {
+  /** Schedules the reminder. Never throws: without permission there is simply none. */
+  remind(purchase: Purchase): Promise<void>;
+  /** Drops a pending reminder, once the purchase is answered or removed. Never throws. */
+  cancel(purchaseId: string): Promise<void>;
+}
+
+/** The part of expo-notifications the purchase reminder uses. */
+export interface ExpoReminderNotificationsModule {
+  requestPermissionsAsync(): Promise<{ readonly granted: boolean }>;
+  scheduleNotificationAsync(request: {
+    identifier: string;
+    content: { title: string; body: string; data: Record<string, string> };
+    trigger: { type: 'timeInterval'; seconds: number; repeats: false };
+  }): Promise<string>;
+  cancelScheduledNotificationAsync(identifier: string): Promise<void>;
+}

@@ -34,11 +34,17 @@ const MONTH_NAMES = [
 const CHART_HEIGHT = 96;
 
 /** Which purchases the list shows: all, the shared ones, or one member's private ones. */
-type PurchaseFilter = 'all' | 'shared' | `paid:${string}`;
+type PurchaseFilter = 'all' | 'shared' | 'unconfirmed' | `paid:${string}`;
 
 function matches(purchase: Purchase, filter: PurchaseFilter): boolean {
   if (filter === 'all') {
     return true;
+  }
+  if (filter === 'unconfirmed') {
+    return purchase.unconfirmed === true;
+  }
+  if (purchase.unconfirmed === true) {
+    return false;
   }
   if (filter === 'shared') {
     return purchase.split === 'shared';
@@ -120,6 +126,9 @@ export default function BonusScreen() {
             value: `paid:${share.member.id}` as const,
             label: memberLabel(share.member.id, overview.members, overview.me),
           })),
+          ...(overview.purchases.some((purchase) => purchase.unconfirmed === true)
+            ? [{ value: 'unconfirmed' as const, label: 'Ikke valgt' }]
+            : []),
         ];
   const shown =
     overview?.purchases.filter((purchase) => matches(purchase, shares === null ? 'all' : filter)) ??
@@ -573,7 +582,11 @@ function PurchaseRow(props: {
           {format.date(purchase.date)}
           {purchase.source === 'wallet' ? ' · Apple Pay' : ''}
           {props.payer === null ? '' : ` · ${props.payer}`}
-          {purchase.split === 'private' ? ' · Privat' : ''}
+          {purchase.unconfirmed === true
+            ? ' · Ikke valgt'
+            : purchase.split === 'private'
+              ? ' · Privat'
+              : ''}
         </Text>
         {purchase.note === undefined ? null : (
           <Text style={[styles.small, { color: palette.muted }]} numberOfLines={1}>

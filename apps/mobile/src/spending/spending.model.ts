@@ -46,6 +46,11 @@ export interface Purchase {
   readonly split: PurchaseSplit;
   /** What it was, in the payer's words ("middag med Kari"). Left out when there is none. */
   readonly note?: string;
+  /**
+   * Nobody has chosen Privat or Felles yet (an Apple Pay purchase until it is answered). `split`
+   * then holds `shared` only so that older app versions count it somewhere; nothing here reads it.
+   */
+  readonly unconfirmed?: true;
 }
 
 /**
@@ -77,6 +82,7 @@ export const SpendingEntrySchema: z.ZodType<SpendingEntry> = z.discriminatedUnio
     paidBy: z.string().min(1).nullable().default(null),
     split: PurchaseSplitSchema.default('shared'),
     note: z.string().min(1).exactOptional(),
+    unconfirmed: z.literal(true).exactOptional(),
   }),
   z.object({
     kind: z.literal('total'),
@@ -235,6 +241,8 @@ export interface MemberShare {
 export interface SpendingShares {
   /** Shared purchases with a known payer. */
   readonly sharedNok: number;
+  /** Purchases with a known payer where nobody has chosen Privat or Felles yet. */
+  readonly unconfirmedNok: number;
   /** In member order: the named members, then anyone who paid without a name. */
   readonly members: readonly MemberShare[];
   /** Purchases from before members, which count for nobody. */
@@ -281,6 +289,8 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
       readonly merchant?: string | null;
       /** Null removes the note. */
       readonly note?: string | null;
+      /** Someone chose Privat or Felles: the purchase is no longer unconfirmed. */
+      readonly confirmed?: true;
     }
   | { readonly kind: 'member_named'; readonly member: SpendingMember }
   | { readonly kind: 'shares_checkpointed'; readonly date: LocalDate }
@@ -313,6 +323,7 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
     amountNok: amountNok.exactOptional(),
     merchant: z.string().nullable().exactOptional(),
     note: z.string().min(1).nullable().exactOptional(),
+    confirmed: z.literal(true).exactOptional(),
   }),
   z.object({ ...changeBase, kind: z.literal('member_named'), member: SpendingMemberSchema }),
   z.object({ ...changeBase, kind: z.literal('shares_checkpointed'), date: LocalDateSchema }),

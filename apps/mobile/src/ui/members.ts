@@ -45,6 +45,9 @@ export function shareBreakdown(
       nok: share.privateNok,
     })),
   ];
+  if (shares.unconfirmedNok > 0) {
+    rows.push({ key: 'unconfirmed', label: 'Ikke valgt', nok: shares.unconfirmedNok });
+  }
   if (shares.unassignedNok > 0) {
     rows.push({ key: 'unassigned', label: 'Ukjent', nok: shares.unassignedNok });
   }

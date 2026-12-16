@@ -1,3 +1,4 @@
+import type { ExpoReminderNotificationsModule } from './payments/payments.ports';
 import type { PasskeyPrompt } from './access/access.ports';
 import { NativePasskeyClient } from './access/native-passkey.client';
 import type { DevicePlatform } from '@amexbutikker/contracts';
@@ -38,6 +39,17 @@ export class CurrentPlatform implements PlatformAdapters {
   public readonly regionMonitor: RegionMonitor = new ExpoGeofenceRegionMonitor(Location, {
     taskName: VISIT_TASK,
   });
+  /** expo-notifications, with its trigger enum behind the port's plain `timeInterval`. */
+  public readonly reminderNotifications: ExpoReminderNotificationsModule = {
+    requestPermissionsAsync: () => Notifications.requestPermissionsAsync(),
+    scheduleNotificationAsync: ({ trigger, ...request }) =>
+      Notifications.scheduleNotificationAsync({
+        ...request,
+        trigger: { ...trigger, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL },
+      }),
+    cancelScheduledNotificationAsync: (identifier) =>
+      Notifications.cancelScheduledNotificationAsync(identifier),
+  };
   public readonly visitNotifier: VisitNotifier = new ExpoVisitNotifier(Notifications, {
     askCategory: 'visit-ask',
   });

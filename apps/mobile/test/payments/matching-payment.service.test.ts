@@ -1,3 +1,5 @@
+import type { Purchase } from '../../src/spending/spending.model';
+import type { PurchaseReminder } from '../../src/payments/payments.ports';
 import type {
   Clock,
   GeoPoint,
@@ -101,9 +103,25 @@ class MovableClock implements Clock {
   }
 }
 
+class RecordingReminder implements PurchaseReminder {
+  public readonly reminded: string[] = [];
+  public readonly cancelled: string[] = [];
+
+  public remind(purchase: Purchase): Promise<void> {
+    this.reminded.push(purchase.id);
+    return Promise.resolve();
+  }
+
+  public cancel(purchaseId: string): Promise<void> {
+    this.cancelled.push(purchaseId);
+    return Promise.resolve();
+  }
+}
+
 function setup(response: MatchPaymentResponseDto | Error, here: GeoPoint | null = HERE) {
   const api = new StubPlacesApi(response);
   const clock = new MovableClock();
+  const reminder = new RecordingReminder();
   const spending = spendingService(
     new KeyValueSpendingStorage(new MapKeyValueStorage(), { key: 'spending' }),
     new FixedLocalDateProvider('2026-11-08'),
@@ -115,9 +133,10 @@ function setup(response: MatchPaymentResponseDto | Error, here: GeoPoint | null 
     new KeyValueHandledPaymentStorage(new MapKeyValueStorage(), { key: 'paid' }),
     new KeyValueAskedPlaceStorage(new MapKeyValueStorage(), { key: 'asked' }),
     clock,
+    reminder,
     { duplicateWindowMs: 10 * 60_000, askAgainAfterMs: DAY_MS },
   );
-  return { api, clock, spending, service };
+  return { api, clock, spending, service, reminder };
 }
 
 const clear: MatchPaymentResponseDto = {
@@ -146,6 +165,16 @@ describe('MatchingPaymentService', () => {
       purchase: { amountNok: 249, merchant: 'SQ *KAFE ASEN', source: 'wallet', date: '2026-11-08' },
     });
     expect((await spending.overview()).purchases).toHaveLength(1);
+  });
+
+  it('leaves Privat or Felles unchosen and reminds the payer to choose', async () => {
+    const { spending, service, reminder } = setup(clear);
+
+    await service.handle({ merchant: 'Kafé Åsen', amountNok: 249, card: 'amex' });
+
+    const [purchase] = (await spending.overview()).purchases;
+    expect(purchase?.unconfirmed).toBe(true);
+    expect(reminder.reminded).toEqual([purchase?.id]);
   });
 
   it('never sends the amount to the API', async () => {
@@ -266,6 +295,16 @@ describe('MatchingPaymentService', () => {
 
     expect(api.reports.at(-1)).toEqual([PLACE_ID, { result: 'rejected', via: 'wallet' }]);
     expect((await spending.overview()).purchases).toEqual([]);
+  });
+
+  it('drops the reminder of a declined payment', async () => {
+    const { service, reminder } = setup(clear);
+    const outcome = await service.handle({ merchant: 'Kafé Åsen', amountNok: 49, card: 'amex' });
+    const purchase = outcome.type === 'answered' ? outcome.purchase : null;
+
+    await service.answer(PLACE_ID, 'rejected', purchase);
+
+    expect(reminder.cancelled).toEqual([purchase?.id]);
   });
 
   it('keeps the purchase when the user answers for another place', async () => {

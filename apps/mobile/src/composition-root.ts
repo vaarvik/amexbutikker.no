@@ -25,10 +25,14 @@ import { KeyValueHandledPaymentStorage } from './payments/key-value-handled-paym
 import { MatchingPaymentService } from './payments/matching-payment.service';
 import { KeyValueWalletSetupStorage } from './payments/key-value-wallet-setup.storage';
 import type {
+  ExpoReminderNotificationsModule,
   PaymentService,
+  PurchaseReminder,
   WalletLinkParser,
   WalletSetupStorage,
 } from './payments/payments.ports';
+import { ExpoPurchaseReminderNotifier } from './payments/expo-purchase-reminder.notifier';
+import { NullPurchaseReminderNotifier } from './payments/null-purchase-reminder.notifier';
 import { ShortcutWalletLinkParser } from './payments/shortcut-wallet-link.parser';
 import { FetchJsonTransport } from './shared/fetch-json.transport';
 import type { KeyValueStorage, RandomBytesModule } from './shared/shared.ports';
@@ -88,6 +92,8 @@ export interface AppServices {
   readonly cards: CardReader;
   /** Answers from Apple Wallet payments (the `paid` link the Shortcuts automation opens). */
   readonly payments: PaymentService;
+  /** Cancelled when a purchase is answered, so no reminder comes after. */
+  readonly purchaseReminder: PurchaseReminder;
   readonly walletLinks: WalletLinkParser;
   /** Whether the Apple Pay automation is set up, so the app can prompt for it once. */
   readonly walletSetup: WalletSetupStorage;
@@ -106,6 +112,8 @@ export interface PlatformAdapters {
   /** OS geofencing and local notifications; null on the web. */
   readonly regionMonitor: RegionMonitor | null;
   readonly visitNotifier: VisitNotifier | null;
+  /** Local notifications for "Privat eller felles?"; null on the web. */
+  readonly reminderNotifications: ExpoReminderNotificationsModule | null;
   /** The home screen widget; a Null writer where there is none. */
   readonly widgetWriter: NearbyWidgetWriter;
   /** Apple App Attest; null where there is none. */
@@ -147,6 +155,7 @@ export class CompositionRoot implements AppServices {
   public readonly spendingPresenter: SpendingPresenter;
   public readonly cards: CardReader;
   public readonly payments: PaymentService;
+  public readonly purchaseReminder: PurchaseReminder;
   public readonly walletLinks: WalletLinkParser;
   public readonly walletSetup: WalletSetupStorage;
   public readonly households: HouseholdService;
@@ -217,6 +226,12 @@ export class CompositionRoot implements AppServices {
     this.cards = new CachingCardReader(new FetchCardsApiClient(transport), AsyncStorage, {
       key: 'cards-v1',
     });
+    this.purchaseReminder =
+      adapters.reminderNotifications === null
+        ? new NullPurchaseReminderNotifier()
+        : new ExpoPurchaseReminderNotifier(adapters.reminderNotifications, this.spendingPresenter, {
+            afterSeconds: 5 * 60,
+          });
     // Only the merchant name and the position reach the API; the amount goes to Bonus.
     this.payments = new MatchingPaymentService(
       this.places,
@@ -225,6 +240,7 @@ export class CompositionRoot implements AppServices {
       new KeyValueHandledPaymentStorage(AsyncStorage, { key: 'handled-payments-v1' }),
       new KeyValueAskedPlaceStorage(AsyncStorage, { key: 'asked-places-v1' }),
       clock,
+      this.purchaseReminder,
       { duplicateWindowMs: 10 * MINUTE_MS, askAgainAfterMs: 30 * DAY_MS },
     );
     this.walletLinks = new ShortcutWalletLinkParser();

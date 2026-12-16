@@ -23,6 +23,7 @@ describe('shareBreakdown', () => {
         { member: KARI, paidSharedNok: 200, privateNok: 50 },
       ],
       unassignedNok: 0,
+      unconfirmedNok: 0,
     };
 
     expect(shareBreakdown(shares, [JO, KARI], 'jo')).toEqual([
@@ -37,8 +38,14 @@ describe('shareBreakdown', () => {
       sharedNok: 100,
       members: [{ member: JO, paidSharedNok: 100, privateNok: 0 }],
       unassignedNok: 70,
+      unconfirmedNok: 30,
     };
 
+    expect(shareBreakdown(shares, [JO], 'jo').at(-2)).toEqual({
+      key: 'unconfirmed',
+      label: 'Ikke valgt',
+      nok: 30,
+    });
     expect(shareBreakdown(shares, [JO], 'jo').at(-1)).toEqual({
       key: 'unassigned',
       label: 'Ukjent',
