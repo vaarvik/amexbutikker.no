@@ -9,6 +9,11 @@ const KRONER = /\b(?:kr|nok)\b\.?|,-/giu;
 const OTHER_CURRENCY = /[$€£¥]|\b(?!nok\b)[a-z]{3}\b/iu;
 /** `\s` covers the no-break spaces iOS puts in amounts; `'` groups thousands in some locales. */
 const SPACES = /[\s']/gu;
+/**
+ * What Shortcuts sends when the automation runs by hand (▶) instead of after a payment: the
+ * variable's name, not a merchant.
+ */
+const PLACEHOLDERS = new Set(['merchant', 'forhandler', 'shortcut input', 'snarvei-inndata']);
 
 /**
  * Reads `merchant`, `amount` and `card` from the link. `card=other` comes from "Registrer annen
@@ -18,7 +23,7 @@ const SPACES = /[\s']/gu;
 export class ShortcutWalletLinkParser implements WalletLinkParser {
   public parse(params: LinkParams): WalletPayment | null {
     const merchant = this.first(params.merchant)?.trim().slice(0, PAYMENT_MERCHANT_MAX_LENGTH);
-    if (merchant === undefined || merchant === '') {
+    if (merchant === undefined || merchant === '' || PLACEHOLDERS.has(merchant.toLowerCase())) {
       return null;
     }
     const amount = this.first(params.amount);

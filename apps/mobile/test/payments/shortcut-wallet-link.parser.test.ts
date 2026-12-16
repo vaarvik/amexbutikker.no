@@ -12,6 +12,11 @@ describe('ShortcutWalletLinkParser', () => {
     });
   });
 
+  it('ignores a run by hand, where Shortcuts sends the variable names', () => {
+    expect(parser.parse({ merchant: 'Merchant', amount: 'Amount' })).toBeNull();
+    expect(parser.parse({ merchant: 'Forhandler', amount: 'Beløp' })).toBeNull();
+  });
+
   it('reads card=other from "Registrer annen betaling"', () => {
     expect(parser.parse({ merchant: 'X', card: 'other' })?.card).toBe('other');
     expect(parser.parse({ merchant: 'X', card: 'visa' })?.card).toBe('amex');

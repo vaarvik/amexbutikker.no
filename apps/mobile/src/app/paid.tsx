@@ -183,7 +183,15 @@ export default function PaidScreen() {
       );
       break;
     case 'invalid':
-      body = <Text style={[styles.note, muted]}>Denne lenken er ikke gyldig.</Text>;
+      body = (
+        <>
+          <Text style={[styles.note, muted]}>
+            Ingen betaling å registrere. Snarveien fyller inn butikk og beløp først når du betaler
+            med kortet, så en prøvekjøring med ▶ lagrer ingenting.
+          </Text>
+          {done}
+        </>
+      );
       break;
     case 'duplicate':
       body = (
