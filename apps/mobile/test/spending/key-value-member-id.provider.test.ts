@@ -40,4 +40,18 @@ describe('KeyValueMemberIdProvider', () => {
     await expect(provider.current()).rejects.toThrow('disk');
     await expect(provider.current()).resolves.toBe('id-1');
   });
+
+  it('takes over another id and keeps it', async () => {
+    const storage = new MapKeyValueStorage();
+    const provider = new KeyValueMemberIdProvider(storage, new CountingIdGenerator(), {
+      key: 'me',
+    });
+    await provider.current();
+
+    await provider.adopt('old-web');
+
+    await expect(provider.current()).resolves.toBe('old-web');
+    const later = new KeyValueMemberIdProvider(storage, new CountingIdGenerator(), { key: 'me' });
+    await expect(later.current()).resolves.toBe('old-web');
+  });
 });

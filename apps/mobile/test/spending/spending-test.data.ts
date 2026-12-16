@@ -84,6 +84,11 @@ export class FixedMemberIdProvider implements MemberIdProvider {
   public current(): Promise<string> {
     return Promise.resolve(this.id);
   }
+
+  public adopt(id: string): Promise<void> {
+    this.id = id;
+    return Promise.resolve();
+  }
 }
 
 /** A spending service with the real calculators, counting ids and a fixed clock. */

@@ -122,6 +122,25 @@ export class StoredSpendingService implements SpendingService {
     return this.change(() => [{ kind: 'member_named', member: { id, name: trimmed } }]);
   }
 
+  public async becomeMember(id: string): Promise<SpendingOverview> {
+    const state = await this.storage.find();
+    const old = await this.me.current();
+    if (id === old || !state.members.some((member) => member.id === id)) {
+      return this.present(state);
+    }
+    await this.me.adopt(id);
+    return this.change((current) =>
+      current.entries
+        .filter((entry): entry is Purchase => entry.kind === 'purchase' && entry.paidBy === old)
+        .map((purchase) => ({
+          kind: 'purchase_updated',
+          entryId: purchase.id,
+          paidBy: id,
+          split: purchase.split,
+        })),
+    );
+  }
+
   public setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview> {
     return this.change(() => [{ kind: 'shares_checkpointed', date }]);
   }

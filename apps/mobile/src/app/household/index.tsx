@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import type { HouseholdStatus } from '../../households/households.model';
+import type { SpendingMember } from '../../spending/spending.model';
+import type { SpendingOverview } from '../../spending/spending.ports';
 import { QrCode } from '../../ui/qr-code';
 import { useServices } from '../../ui/services';
 import { MEMBER_NAME_MAX_LENGTH } from '../../spending/spending.model';
@@ -22,14 +24,29 @@ function NameField() {
   const palette = usePalette();
   const [name, setName] = useState('');
   const [saved, setSaved] = useState('');
+  // Named members this phone could be: its owner's old phone or web app.
+  const [others, setOthers] = useState<readonly SpendingMember[]>([]);
+
+  const show = (overview: SpendingOverview) => {
+    const mine = overview.members.find((member) => member.id === overview.me)?.name ?? '';
+    setName(mine);
+    setSaved(mine);
+    setOthers(mine === '' ? overview.members.filter((member) => member.id !== overview.me) : []);
+  };
 
   useEffect(() => {
-    void spending.overview().then((overview) => {
-      const mine = overview.members.find((member) => member.id === overview.me)?.name ?? '';
-      setName(mine);
-      setSaved(mine);
-    });
+    void spending.overview().then(show);
   }, [spending]);
+
+  const become = (id: string) => {
+    void spending
+      .becomeMember(id)
+      .then((overview) => {
+        show(overview);
+        return households.sync();
+      })
+      .catch(() => undefined);
+  };
 
   const save = () => {
     if (name.trim() === '' || name.trim() === saved) {
@@ -66,6 +83,31 @@ function NameField() {
       <Text style={[styles.hint, { color: palette.muted }]}>
         {saved === '' ? 'Vises på kjøpene du betaler.' : 'Lagret. Vises på kjøpene du betaler.'}
       </Text>
+      {others.length === 0 ? null : (
+        <>
+          <Text style={[styles.label, { color: palette.muted }]}>
+            Ny telefon? Velg deg selv, så blir kjøpene dine samlet
+          </Text>
+          {others.map((member) => (
+            <Pressable
+              key={member.id}
+              onPress={() => {
+                become(member.id);
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.button,
+                styles.outlined,
+                { borderColor: palette.accent, opacity: pressed ? 0.5 : 1 },
+              ]}
+            >
+              <Text style={[styles.buttonText, { color: palette.accent }]}>
+                Jeg er {member.name}
+              </Text>
+            </Pressable>
+          ))}
+        </>
+      )}
     </View>
   );
 }

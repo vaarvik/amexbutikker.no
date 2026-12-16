@@ -376,6 +376,34 @@ describe('StoredSpendingService members', () => {
     expect(removed.purchases[0]?.note).toBeUndefined();
   });
 
+  it('becomes a named member from an old phone and moves its own purchases along', async () => {
+    const { service } = setup();
+    await service.receive([
+      {
+        id: 'n1',
+        at: '2026-11-08T13:00:00.000Z',
+        kind: 'member_named',
+        member: { id: 'old-web', name: 'Johann' },
+      },
+    ]);
+    const mine = await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+
+    const overview = await service.becomeMember('old-web');
+
+    expect(overview.me).toBe('old-web');
+    expect(overview.purchases.find((each) => each.id === mine.id)?.paidBy).toBe('old-web');
+    expect((await service.recordPurchase({ date: '2026-11-07', amountNok: 5 })).paidBy).toBe(
+      'old-web',
+    );
+  });
+
+  it('stays itself for an unknown member or its own id', async () => {
+    const { service } = setup();
+
+    expect((await service.becomeMember('nobody')).me).toBe('me');
+    expect((await service.becomeMember('me')).me).toBe('me');
+  });
+
   it('names this phone, trimmed, and ignores an empty name', async () => {
     const { service } = setup();
 

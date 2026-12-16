@@ -24,6 +24,11 @@ export class KeyValueMemberIdProvider implements MemberIdProvider {
     return this.pending;
   }
 
+  public async adopt(id: string): Promise<void> {
+    await this.storage.setItem(this.config.key, id);
+    this.pending = Promise.resolve(id);
+  }
+
   private async load(): Promise<string> {
     const stored = await this.storage.getItem(this.config.key);
     if (stored !== null && stored !== '') {

@@ -80,6 +80,8 @@ export interface SpendingShareCalculator {
 /** This phone's member id: random, made once and kept on the phone. */
 export interface MemberIdProvider {
   current(): Promise<string>;
+  /** Takes over another member's id, e.g. the person's old phone or web app. Kept from now on. */
+  adopt(id: string): Promise<void>;
 }
 
 /** Today's date on the phone. */
@@ -158,6 +160,11 @@ export interface SpendingService {
   updatePurchase(id: string, update: PurchaseUpdate): Promise<SpendingOverview>;
   /** Names this phone's member, as the other phones in the household see it. */
   nameMe(name: string): Promise<SpendingOverview>;
+  /**
+   * "Jeg er Johann" on a new phone: this phone becomes that named member, and the purchases it
+   * paid as its old member move along. Does nothing for an id no member has.
+   */
+  becomeMember(id: string): Promise<SpendingOverview>;
   /**
    * Marks an oppgjør: Fordeling counts from `date` (inclusive) and shows zero for earlier
    * purchases. The purchases stay; only the household totals reset.
