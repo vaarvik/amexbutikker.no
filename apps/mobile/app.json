@@ -55,7 +55,7 @@
             "NSExtensionActivationSupportsWebPageWithMaxCount": 1
           },
           "androidIntentFilters": ["text/*"],
-          "iosShareExtensionName": "amexbutikker"
+          "iosShareExtensionName": "Tar de Amex"
         }
       ],
       "expo-task-manager",
