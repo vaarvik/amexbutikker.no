@@ -113,8 +113,8 @@ function NameField() {
 }
 
 /**
- * Web only: a link opened from a message lands in the browser, not in the Home Screen app, so
- * the invite can be pasted here instead.
+ * A link opened from a message lands in the browser, not in the Home Screen app or the native
+ * app, so the invite can be pasted here instead. Takes the web and the app link alike.
  */
 function InviteField() {
   const palette = usePalette();
@@ -132,7 +132,7 @@ function InviteField() {
         value={link}
         onChangeText={setLink}
         onSubmitEditing={join}
-        placeholder="https://…/household/join#invite=…"
+        placeholder="https://amex.johann.no/household/join#invite=…"
         placeholderTextColor={palette.muted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -225,11 +225,10 @@ export default function HouseholdScreen() {
           </Pressable>
           {native ? (
             <Text style={[styles.small, muted]}>
-              Blir du invitert? Skann QR-koden med kameraet.
+              Blir du invitert? Skann QR-koden med kameraet, eller lim inn lenken.
             </Text>
-          ) : (
-            <InviteField />
-          )}
+          ) : null}
+          <InviteField />
         </>
       ) : (
         <>
