@@ -38,7 +38,10 @@
   },
   "submit": {
     "production": {
-      "ios": {}
+      "ios": {
+        "ascAppId": "6848328438",
+        "appleTeamId": "NXQTRX865V"
+      }
     }
   }
 }
