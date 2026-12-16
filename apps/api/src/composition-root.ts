@@ -194,6 +194,11 @@ export interface PasskeysConfig {
   readonly origin: string;
   /** The code that lets someone add a passkey; unset, no one can add one. */
   readonly inviteCode?: string;
+  /**
+   * iOS apps that may use the site's passkeys, `<Team ID>.<bundle id>`. Served in
+   * `/.well-known/apple-app-site-association`; empty, only browsers can sign in.
+   */
+  readonly iosAppIds: readonly string[];
 }
 
 export interface AccessConfig {
@@ -330,6 +335,7 @@ export const ApiConfigSchema: z.ZodType<ApiConfig> = z
           message: 'PASSKEY_ORIGIN takes an exact origin: https://host, no path',
         }),
         inviteCode: z.string().trim().min(8).exactOptional(),
+        iosAppIds: commaList,
       })
       .exactOptional(),
     imports: z
@@ -702,7 +708,13 @@ export class CompositionRoot {
             : { access: { teamDomain: env.ACCESS_TEAM_DOMAIN, audience: env.ACCESS_AUD } }),
           ...(env.PASSKEY_ORIGIN === undefined && env.PASSKEY_INVITE_CODE === undefined
             ? {}
-            : { passkeys: { origin: env.PASSKEY_ORIGIN, inviteCode: env.PASSKEY_INVITE_CODE } }),
+            : {
+                passkeys: {
+                  origin: env.PASSKEY_ORIGIN,
+                  inviteCode: env.PASSKEY_INVITE_CODE,
+                  iosAppIds: env.PASSKEY_IOS_APP_IDS,
+                },
+              }),
           attestation: {
             trustUnattested: env.TRUST_UNATTESTED_DEVICES,
             appAttestAppIds: env.APP_ATTEST_APP_IDS,
@@ -781,6 +793,7 @@ export class CompositionRoot {
       new CompletePasskeySignInUseCase(challenges, ceremony, passkeys, passkeys, sessions),
       new RenewAccessSessionUseCase(sessions, passkeys),
       validator,
+      config.iosAppIds,
     );
   }
 

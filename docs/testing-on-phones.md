@@ -102,6 +102,26 @@ To improve matching, save real share texts in `data/fixtures/shared/` (see the R
 
 `eas build --profile development --platform android|ios` makes a build of your own Expo Go: it loads JavaScript from `pnpm mobile` and includes our native modules. Use it once Phase 7 adds native code.
 
+## TestFlight (iPhone, no device list)
+
+Needs the Apple Developer Program. Once:
+
+1. API on simple-k8s: `PASSKEY_IOS_APP_IDS=<Team ID>.no.amexbutikker.app` (Team ID: Apple
+   Developer → Membership). Check `https://amex.johann.no/.well-known/apple-app-site-association`.
+2. App Store Connect → Apps → **+** → New App, bundle id `no.amexbutikker.app` (EAS registers
+   the id on the first build if it is missing).
+
+Each release, from `apps/mobile`:
+
+```bash
+eas build -p ios --profile production --auto-submit
+```
+
+EAS asks for the Apple login and makes the certificates, profiles and the App Store Connect API
+key. The `production` profile points the app at `https://amex.johann.no`. After Apple has
+processed the build (minutes), add testers in App Store Connect → TestFlight: people in your team
+get it at once; others under **External testing** after a short review.
+
 ## Over-the-air updates
 
 Preview builds listen on the `preview` channel. A JS-only change reaches testers without a new build:

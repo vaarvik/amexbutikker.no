@@ -41,6 +41,7 @@ For a deployment only a few people may use (e.g. a household), the app signs in 
 | `PASSKEY_ORIGIN`           | the site's exact origin, e.g. `https://amex.johann.no`                    |
 | `PASSKEY_INVITE_CODE`      | secret, 8+ chars: lets a phone add its passkey. Remove it once all are in |
 | `TRUST_UNATTESTED_DEVICES` | `true`: everyone who signs in is invited, so their answers count in full  |
+| `PASSKEY_IOS_APP_IDS`      | `<Team ID>.<bundle id>`: the iOS app may use the site's passkeys          |
 
 Then, on each phone: open the site → type the invite code → **Lag passkey**. Later starts use
 **Logg inn**. Add the site to the Home Screen from Safari after signing in.
@@ -53,7 +54,10 @@ Then, on each phone: open the site → type the invite code → **Lag passkey**.
   from `passkeys` signs that phone out.
 - Without `PASSKEY_INVITE_CODE`, no new passkey can be added. Guesses are rate limited per IP.
 - Passkeys belong to the origin: changing the domain means adding them again.
-- The native app cannot sign in with passkeys yet; it is for an open deployment.
+- The iOS app uses the same passkeys. It lists `webcredentials:amex.johann.no`
+  (`APP_PASSKEY_DOMAIN` at build time), and the API serves
+  `/.well-known/apple-app-site-association` naming `PASSKEY_IOS_APP_IDS`. Apple's CDN caches
+  that file, so a new app id can take a while to work. The Android app cannot sign in.
 
 Leave the Turnstile settings unset. The request log keeps paths only, never query strings
 (searches, positions).

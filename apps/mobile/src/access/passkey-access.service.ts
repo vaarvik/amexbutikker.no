@@ -5,7 +5,7 @@ import type { AccessApiClient, AccessService, PasskeyPrompt } from './access.por
 export class PasskeyAccessService implements AccessService {
   public constructor(
     private readonly api: AccessApiClient,
-    /** null where the platform has no passkeys (the native app); signing in then fails. */
+    /** null where the platform has no passkeys (Android); signing in then fails. */
     private readonly prompt: PasskeyPrompt | null,
   ) {}
 
@@ -36,7 +36,7 @@ export class PasskeyAccessService implements AccessService {
 
   private requirePrompt(): PasskeyPrompt {
     if (this.prompt === null) {
-      throw new Error('Passkeys work only in the browser.');
+      throw new Error('Passkeys work only in the browser and on iPhone.');
     }
     return this.prompt;
   }

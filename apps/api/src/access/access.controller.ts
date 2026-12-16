@@ -29,9 +29,20 @@ export class AccessController implements HttpController {
     private readonly completeSignIn: CompletePasskeySignIn,
     private readonly renewSession: RenewAccessSession,
     private readonly validator: InputValidator,
+    /** `<Team ID>.<bundle id>` of the iOS apps that may use the site's passkeys. */
+    private readonly iosAppIds: readonly string[],
   ) {}
 
   public register(app: FastifyInstance): void {
+    if (this.iosAppIds.length > 0) {
+      // iOS fetches this (through Apple's CDN) before it lets the app use the site's passkeys.
+      app.get('/.well-known/apple-app-site-association', async (_request, reply) =>
+        reply
+          .header('content-type', 'application/json')
+          .send({ webcredentials: { apps: this.iosAppIds } }),
+      );
+    }
+
     app.post('/v1/access/registration/options', async (request) => {
       const { inviteCode } = this.validator.validate(
         PasskeyRegistrationOptionsRequestDtoSchema,

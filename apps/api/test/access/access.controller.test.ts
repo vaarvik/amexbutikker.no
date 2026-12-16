@@ -46,10 +46,20 @@ class Recorder
   }
 }
 
-function serverWith(renew: RenewAccessSession = new Recorder()) {
+function serverWith(renew: RenewAccessSession = new Recorder(), iosAppIds: readonly string[] = []) {
   const recorder = new Recorder();
   const server = new FastifyHttpServer(
-    [new AccessController(recorder, recorder, recorder, recorder, renew, new ZodInputValidator())],
+    [
+      new AccessController(
+        recorder,
+        recorder,
+        recorder,
+        recorder,
+        renew,
+        new ZodInputValidator(),
+        iosAppIds,
+      ),
+    ],
     new DomainHttpErrorMapper(),
     pino({ level: 'silent' }),
     new NullAccessAuthenticator(),
@@ -130,5 +140,27 @@ describe('AccessController', () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it("lets the listed iOS apps use the site's passkeys", async () => {
+    const response = await serverWith(undefined, ['ABCDE12345.no.amexbutikker.app']).app.inject({
+      method: 'GET',
+      url: '/.well-known/apple-app-site-association',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toMatch(/^application\/json/);
+    expect(response.json()).toEqual({
+      webcredentials: { apps: ['ABCDE12345.no.amexbutikker.app'] },
+    });
+  });
+
+  it('has no association file without iOS apps', async () => {
+    const response = await serverWith().app.inject({
+      method: 'GET',
+      url: '/.well-known/apple-app-site-association',
+    });
+
+    expect(response.statusCode).toBe(404);
   });
 });
