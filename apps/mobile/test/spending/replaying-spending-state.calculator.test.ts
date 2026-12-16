@@ -155,6 +155,27 @@ describe('ReplayingSpendingStateCalculator', () => {
     ]);
   });
 
+  it('sets, keeps and removes a purchase note', () => {
+    const start: SpendingState = {
+      ...EMPTY_SPENDING_STATE,
+      entries: [purchase('2026-11-01', 100, 'p1')],
+    };
+    const base = { at: AT, kind: 'purchase_updated', entryId: 'p1', paidBy: 'a' } as const;
+
+    const noted = calculator.apply(start, [
+      { ...base, id: 'u1', split: 'shared', note: 'Middag' },
+      { ...base, id: 'u2', split: 'private' },
+    ]);
+    const cleared = calculator.apply(noted, [{ ...base, id: 'u3', split: 'private', note: null }]);
+
+    expect(noted.entries).toEqual([
+      { ...purchase('2026-11-01', 100, 'p1'), paidBy: 'a', split: 'private', note: 'Middag' },
+    ]);
+    expect(cleared.entries).toEqual([
+      { ...purchase('2026-11-01', 100, 'p1'), paidBy: 'a', split: 'private' },
+    ]);
+  });
+
   it('adds a member and renames it', () => {
     const state = calculator.apply(EMPTY_SPENDING_STATE, [
       { id: 'n1', at: AT, kind: 'member_named', member: { id: 'a', name: 'Jo' } },

@@ -86,18 +86,22 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
       case 'purchase_updated':
         return {
           ...state,
-          entries: state.entries.map((entry): SpendingEntry =>
-            entry.kind === 'purchase' && entry.id === change.entryId
-              ? {
-                  ...entry,
-                  paidBy: change.paidBy,
-                  split: change.split,
-                  ...(change.date === undefined ? {} : { date: change.date }),
-                  ...(change.amountNok === undefined ? {} : { amountNok: change.amountNok }),
-                  ...(change.merchant === undefined ? {} : { merchant: change.merchant }),
-                }
-              : entry,
-          ),
+          entries: state.entries.map((entry): SpendingEntry => {
+            if (entry.kind !== 'purchase' || entry.id !== change.entryId) {
+              return entry;
+            }
+            const { note, ...rest } = entry;
+            const nextNote = change.note === undefined ? note : change.note;
+            return {
+              ...rest,
+              paidBy: change.paidBy,
+              split: change.split,
+              ...(change.date === undefined ? {} : { date: change.date }),
+              ...(change.amountNok === undefined ? {} : { amountNok: change.amountNok }),
+              ...(change.merchant === undefined ? {} : { merchant: change.merchant }),
+              ...(nextNote === undefined || nextNote === null ? {} : { note: nextNote }),
+            };
+          }),
         };
       case 'member_named':
         return {

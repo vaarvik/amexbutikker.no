@@ -11,6 +11,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import type { PaymentOutcome } from '../payments/payments.model';
 import type { Purchase } from '../spending/spending.model';
 import { CategoryIcon } from '../ui/category-icon';
+import { PurchaseDetails } from '../ui/purchase-details';
 import { useServices } from '../ui/services';
 import { StatusAnswer } from '../ui/status-badge';
 import { STATUS_COLORS, usePalette } from '../ui/theme';
@@ -87,8 +88,16 @@ export default function PaidScreen() {
   const text = { color: palette.text };
   const muted = { color: palette.muted };
   const purchase = 'purchase' in screen ? screen.purchase : null;
-  const amountNote =
-    purchase === null ? null : `${spendingPresenter.amount(purchase.amountNok)} er lagt i Bonus.`;
+  // The amount went into Bonus: say so, and ask what it was (private or shared, and a note).
+  const purchaseBlock =
+    purchase === null ? null : (
+      <>
+        <Text style={[styles.note, muted]}>
+          {spendingPresenter.amount(purchase.amountNok)} er lagt i Bonus.
+        </Text>
+        <PurchaseDetails key={purchase.id} purchase={purchase} />
+      </>
+    );
 
   // Ferdig sits in the header (where iOS puts it on a sheet) and as a full button at the bottom.
   const header = (
@@ -190,7 +199,7 @@ export default function PaidScreen() {
           <Text style={[styles.note, text]}>
             Fikk ikke kontakt, så stedet for «{screen.merchantName}» er ikke funnet ennå.
           </Text>
-          {amountNote === null ? null : <Text style={[styles.note, muted]}>{amountNote}</Text>}
+          {purchaseBlock}
           <Pressable
             onPress={() => {
               setScreen({ type: 'loading' });
@@ -211,7 +220,7 @@ export default function PaidScreen() {
           <Text style={[styles.note, text]}>
             Fant ikke «{screen.merchantName}» blant stedene i nærheten.
           </Text>
-          {amountNote === null ? null : <Text style={[styles.note, muted]}>{amountNote}</Text>}
+          {purchaseBlock}
           <Pressable
             onPress={() => {
               router.replace({ pathname: '/add', params: { name: screen.merchantName } });
@@ -252,7 +261,7 @@ export default function PaidScreen() {
                 : {})}
             />
           </View>
-          {amountNote === null ? null : <Text style={[styles.note, muted]}>{amountNote}</Text>}
+          {purchaseBlock}
           <View style={styles.actions}>
             <Pressable
               disabled={busy}
@@ -411,7 +420,7 @@ export default function PaidScreen() {
               ? 'Finn stedet i søket eller legg det til, så teller svaret ditt der.'
               : `Flere steder passer med «${screen.merchantName}». Velg der du betalte.`}
           </Text>
-          {amountNote === null ? null : <Text style={[styles.note, muted]}>{amountNote}</Text>}
+          {purchaseBlock}
           {candidates.length === 0 ? null : (
             <View style={[styles.group, { backgroundColor: palette.card }]}>
               {candidates.map((candidate, index) => {
@@ -499,6 +508,7 @@ export default function PaidScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: palette.background }}
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.content}
     >
       {header}

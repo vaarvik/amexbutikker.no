@@ -106,6 +106,9 @@ export class StoredSpendingService implements SpendingService {
         ...(update.merchant === undefined
           ? {}
           : { merchant: update.merchant === null ? null : update.merchant.trim() || null }),
+        ...(update.note === undefined
+          ? {}
+          : { note: update.note === null ? null : update.note.trim() || null }),
       },
     ]);
   }

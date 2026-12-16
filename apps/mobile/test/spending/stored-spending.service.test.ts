@@ -349,6 +349,33 @@ describe('StoredSpendingService members', () => {
     expect(cleared.purchases[0]).toMatchObject({ amountNok: 129, merchant: null });
   });
 
+  it('notes what a purchase was, trimmed, and removes a blank note', async () => {
+    const { service } = setup();
+    const purchase = await service.recordPurchase({ date: '2026-11-07', amountNok: 100 });
+
+    const noted = await service.updatePurchase(purchase.id, {
+      paidBy: 'me',
+      split: 'shared',
+      note: '  Middag med Kari ',
+    });
+    expect(noted.purchases[0]?.note).toBe('Middag med Kari');
+
+    const cleared = await service.updatePurchase(purchase.id, {
+      paidBy: 'me',
+      split: 'shared',
+      note: '  ',
+    });
+    expect(cleared.purchases[0]?.note).toBeUndefined();
+
+    await service.updatePurchase(purchase.id, { paidBy: 'me', split: 'shared', note: 'Kino' });
+    const removed = await service.updatePurchase(purchase.id, {
+      paidBy: 'me',
+      split: 'shared',
+      note: null,
+    });
+    expect(removed.purchases[0]?.note).toBeUndefined();
+  });
+
   it('names this phone, trimmed, and ignores an empty name', async () => {
     const { service } = setup();
 

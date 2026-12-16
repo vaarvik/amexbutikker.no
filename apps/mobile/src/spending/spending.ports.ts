@@ -112,6 +112,8 @@ export interface PurchaseUpdate {
   readonly amountNok?: number;
   /** Null removes the place. */
   readonly merchant?: string | null;
+  /** Null or blank removes the note. */
+  readonly note?: string | null;
 }
 
 export interface NewMilestone {

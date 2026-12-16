@@ -44,6 +44,8 @@ export interface Purchase {
    */
   readonly paidBy: string | null;
   readonly split: PurchaseSplit;
+  /** What it was, in the payer's words ("middag med Kari"). Left out when there is none. */
+  readonly note?: string;
 }
 
 /**
@@ -74,6 +76,7 @@ export const SpendingEntrySchema: z.ZodType<SpendingEntry> = z.discriminatedUnio
     // Stored before members: nobody, shared.
     paidBy: z.string().min(1).nullable().default(null),
     split: PurchaseSplitSchema.default('shared'),
+    note: z.string().min(1).exactOptional(),
   }),
   z.object({
     kind: z.literal('total'),
@@ -254,7 +257,7 @@ export interface YearSpending {
  * - `card_set`: the household's card and its goals, replacing the previous card's goals.
  * - `milestone_added` / `milestone_removed`: the user's own goals, e.g. a welcome bonus.
  * - `purchase_updated`: who paid and whether it is shared, and, when given, a corrected amount,
- *   date or place; the latest wins. Phones on older versions ignore the corrections.
+ *   date, place or note; the latest wins. Phones on older versions ignore the corrections.
  * - `member_named`: a phone's owner names themselves; the latest wins.
  * - `shares_checkpointed`: Fordeling starts on `date` (inclusive); purchases are kept. Latest wins.
  */
@@ -276,6 +279,8 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
       readonly date?: LocalDate;
       readonly amountNok?: number;
       readonly merchant?: string | null;
+      /** Null removes the note. */
+      readonly note?: string | null;
     }
   | { readonly kind: 'member_named'; readonly member: SpendingMember }
   | { readonly kind: 'shares_checkpointed'; readonly date: LocalDate }
@@ -307,6 +312,7 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
     date: LocalDateSchema.exactOptional(),
     amountNok: amountNok.exactOptional(),
     merchant: z.string().nullable().exactOptional(),
+    note: z.string().min(1).nullable().exactOptional(),
   }),
   z.object({ ...changeBase, kind: z.literal('member_named'), member: SpendingMemberSchema }),
   z.object({ ...changeBase, kind: z.literal('shares_checkpointed'), date: LocalDateSchema }),

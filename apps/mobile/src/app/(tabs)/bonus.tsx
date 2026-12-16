@@ -575,6 +575,11 @@ function PurchaseRow(props: {
           {props.payer === null ? '' : ` · ${props.payer}`}
           {purchase.split === 'private' ? ' · Privat' : ''}
         </Text>
+        {purchase.note === undefined ? null : (
+          <Text style={[styles.small, { color: palette.muted }]} numberOfLines={1}>
+            {purchase.note}
+          </Text>
+        )}
       </Pressable>
       <Text style={[styles.rowAmount, { color: palette.text }]}>
         {format.amount(purchase.amountNok)}

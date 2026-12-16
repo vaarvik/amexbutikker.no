@@ -10,7 +10,7 @@ import { usePalette } from '../../ui/theme';
 
 /**
  * Tap a purchase in Bonus: who paid it and whether it is shared (saved on every tap), and its
- * amount, date and place (saved with Lagre).
+ * amount, date, place and note (saved with Lagre).
  */
 export default function PurchaseSplitScreen() {
   const { spending, households, spendingPresenter: format } = useServices();
@@ -21,6 +21,7 @@ export default function PurchaseSplitScreen() {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState('');
   const [merchant, setMerchant] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export default function PurchaseSplitScreen() {
         setAmount(String(found.amountNok));
         setDate(format.dateInput(found.date));
         setMerchant(found.merchant ?? '');
+        setNote(found.note ?? '');
       }
     });
   }, [spending, id, format]);
@@ -89,7 +91,13 @@ export default function PurchaseSplitScreen() {
     }
     setBusy(true);
     update(
-      { ...who, amountNok, date: day, merchant: merchant.trim() === '' ? null : merchant },
+      {
+        ...who,
+        amountNok,
+        date: day,
+        merchant: merchant.trim() === '' ? null : merchant,
+        note: note.trim() === '' ? null : note,
+      },
       () => {
         router.back();
       },
@@ -124,6 +132,9 @@ export default function PurchaseSplitScreen() {
       </Field>
       <Field label="Hvor (valgfritt)">
         <Input value={merchant} onChangeText={setMerchant} placeholder="Butikk eller nettside" />
+      </Field>
+      <Field label="Notat (valgfritt)">
+        <Input value={note} onChangeText={setNote} placeholder="Hva var det?" />
       </Field>
       <FormError message={error} />
       <SubmitButton label="Lagre" busy={busy} onPress={save} />
