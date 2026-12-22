@@ -7,7 +7,7 @@ const path = require('node:path');
 const { IOSConfig, withDangerousMod, withXcodeProject } = require('expo/config-plugins');
 
 const FILES = [
-  'PaymentLink.swift',
+  'PaymentInbox.swift',
   'RecordAmexPaymentIntent.swift',
   'RecordOtherPaymentIntent.swift',
 ];

@@ -1,4 +1,4 @@
-import type { ExpoReminderNotificationsModule } from './payments/payments.ports';
+import type { ExpoReminderNotificationsModule, PaymentInbox } from './payments/payments.ports';
 import type { DevicePlatform } from '@amexbutikker/contracts';
 import { BrowserPasskeyClient } from './access/browser-passkey.client';
 import type { PasskeyPrompt } from './access/access.ports';
@@ -25,6 +25,7 @@ export class CurrentPlatform implements PlatformAdapters {
   public readonly regionMonitor: RegionMonitor | null = null;
   public readonly visitNotifier: VisitNotifier | null = null;
   public readonly reminderNotifications: ExpoReminderNotificationsModule | null = null;
+  public readonly paymentInbox: PaymentInbox | null = null;
   public readonly widgetWriter: NearbyWidgetWriter = new NullNearbyWidgetWriter();
   /** Browsers attest with Turnstile instead (ui/turnstile-gate.web.tsx). */
   public readonly appAttest: AppAttestModule | null = null;

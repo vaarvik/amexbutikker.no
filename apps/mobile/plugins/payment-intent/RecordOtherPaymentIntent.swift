@@ -1,15 +1,15 @@
 import AppIntents
 
 /// "Registrer annen betaling": run by a second "Transaksjon" automation for the user's other
-/// cards. It opens `amexbutikker://paid?merchant=…&card=other`, and the app asks "Tok de ikke Amex?"
-/// instead of saving anything. Paying with another card says nothing about Amex by itself.
+/// cards. It saves `merchant=…&card=other` for the app, which asks "Tok de ikke Amex?" when it
+/// next becomes active instead of saving anything. Paying with another card says nothing about Amex by itself.
 @available(iOS 16.0, *)
 struct RecordOtherPaymentIntent: AppIntent {
   static var title: LocalizedStringResource = "Registrer annen betaling"
   static var description = IntentDescription(
-    "Åpner Tar de Amex? og spør om stedet ikke tok Amex. Beløpet lagres ikke."
+    "Spør om stedet ikke tok Amex neste gang du åpner Tar de Amex?. Beløpet lagres ikke."
   )
-  static var openAppWhenRun: Bool = true
+  static var openAppWhenRun: Bool = false
 
   @Parameter(title: "Forhandler")
   var merchant: String
@@ -18,9 +18,9 @@ struct RecordOtherPaymentIntent: AppIntent {
     Summary("Registrer annen betaling hos \(\.$merchant)")
   }
 
-  @MainActor
   func perform() async throws -> some IntentResult {
-    await PaymentLink.open(["merchant": merchant, "card": "other"])
+    // No notification: most payments with another card need no answer.
+    await PaymentInbox.add(["merchant": merchant, "card": "other"])
     return .result()
   }
 }

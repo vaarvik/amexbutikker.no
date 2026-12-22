@@ -17,6 +17,15 @@ export interface WalletLinkParser {
   parse(params: LinkParams): WalletPayment | null;
 }
 
+/**
+ * Payments the Shortcuts action saved on the phone while the app was closed or the phone
+ * locked (it cannot open the app then). Native only.
+ */
+export interface PaymentInbox {
+  /** The saved payments as `amexbutikker://paid` link parameters, oldest first, and forgets them. */
+  take(): Promise<Readonly<Record<string, string>>[]>;
+}
+
 /** The payments handled lately, on the phone. */
 export interface HandledPaymentStorage {
   /** Empty when nothing is stored or the stored value is unreadable. */

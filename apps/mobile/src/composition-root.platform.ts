@@ -1,4 +1,4 @@
-import type { ExpoReminderNotificationsModule } from './payments/payments.ports';
+import type { ExpoReminderNotificationsModule, PaymentInbox } from './payments/payments.ports';
 import type { PasskeyPrompt } from './access/access.ports';
 import { NativePasskeyClient } from './access/native-passkey.client';
 import type { DevicePlatform } from '@amexbutikker/contracts';
@@ -53,6 +53,11 @@ export class CurrentPlatform implements PlatformAdapters {
   public readonly visitNotifier: VisitNotifier = new ExpoVisitNotifier(Notifications, {
     askCategory: 'visit-ask',
   });
+  /**
+   * The app's own module (modules/payment-inbox), which reads what the Shortcuts payment action
+   * saved. Null on Android and in builds made before it.
+   */
+  public readonly paymentInbox: PaymentInbox | null = CurrentPlatform.paymentInboxModule();
   /** iOS has the widget; Metro picks `nearby-widget.ios.tsx` there and the stand-in elsewhere. */
   public readonly widgetWriter: NearbyWidgetWriter =
     nearbyWidget === null ? new NullNearbyWidgetWriter() : new ExpoNearbyWidgetWriter(nearbyWidget);
@@ -73,6 +78,14 @@ export class CurrentPlatform implements PlatformAdapters {
   public readonly randomBytes: RandomBytesModule = CurrentPlatform.randomBytesModule();
   /** Share intake and visit detection exist only in the native app. */
   public readonly native = true;
+
+  private static paymentInboxModule(): PaymentInbox | null {
+    const native =
+      Platform.OS === 'ios'
+        ? requireOptionalNativeModule<{ takeAll(): Record<string, string>[] }>('PaymentInbox')
+        : null;
+    return native === null ? null : { take: () => Promise.resolve(native.takeAll()) };
+  }
 
   private static randomBytesModule(): RandomBytesModule {
     const native = requireOptionalNativeModule<{ getRandomValues(bytes: Uint8Array): void }>(

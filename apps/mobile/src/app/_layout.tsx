@@ -9,6 +9,7 @@ import { AccessGate } from '../ui/access-gate';
 // Registers the background visit task; must load with the bundle.
 import '../composition-root.tasks';
 import { HouseholdSync } from '../ui/household-sync';
+import { PaymentInboxRouter } from '../ui/payment-inbox-router';
 import { ServicesProvider } from '../ui/services';
 import { ShareIntentRouter } from '../ui/share-intent-router';
 import { TurnstileGate } from '../ui/turnstile-gate';
@@ -54,6 +55,7 @@ export default function RootLayout() {
               <>
                 <ShareIntentRouter />
                 <VisitNotificationRouter />
+                <PaymentInboxRouter />
               </>
             ) : null}
             <TurnstileGate />

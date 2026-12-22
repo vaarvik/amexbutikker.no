@@ -1,17 +1,17 @@
 import AppIntents
-import UIKit
 
 /// "Registrer Amex-betaling": the action a Shortcuts "Transaksjon" automation runs after an
-/// Apple Pay payment. It opens the app on `amexbutikker://paid?merchant=…&amount=…`, the same
-/// link the hand-built automation opens (docs/wallet-shortcut.md). The amount goes to Bonus on
-/// the phone; only the merchant name and position reach the API.
+/// Apple Pay payment. It saves the payment for the app and posts "Privat eller felles?"; the app
+/// handles it as the `amexbutikker://paid?merchant=…&amount=…` link when it next becomes active
+/// (docs/wallet-shortcut.md). The amount goes to Bonus on the phone; only the merchant name and
+/// position reach the API.
 @available(iOS 16.0, *)
 struct RecordAmexPaymentIntent: AppIntent {
   static var title: LocalizedStringResource = "Registrer Amex-betaling"
   static var description = IntentDescription(
-    "Åpner Tar de Amex? og lagrer at stedet tar Amex. Beløpet går til Bonus."
+    "Sender et varsel: privat eller felles? Stedet og beløpet lagres når du åpner Tar de Amex?."
   )
-  static var openAppWhenRun: Bool = true
+  static var openAppWhenRun: Bool = false
 
   @Parameter(title: "Forhandler")
   var merchant: String
@@ -23,9 +23,13 @@ struct RecordAmexPaymentIntent: AppIntent {
     Summary("Registrer betaling hos \(\.$merchant) på \(\.$amount)")
   }
 
-  @MainActor
   func perform() async throws -> some IntentResult {
-    await PaymentLink.open(["merchant": merchant, "amount": amount])
+    let paid = [merchant, amount].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    await PaymentInbox.add(
+      ["merchant": merchant, "amount": amount],
+      title: "Betalt: \(paid)",
+      body: "Privat eller felles? Trykk for å velge."
+    )
     return .result()
   }
 }

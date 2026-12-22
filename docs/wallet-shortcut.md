@@ -36,8 +36,16 @@ payment's purchase is removed from Bonus when the user taps **Kortet ble avvist*
 
 The app ships its own Shortcuts action, **Registrer Amex-betaling** (an App Intent:
 `apps/mobile/plugins/payment-intent/RecordAmexPaymentIntent.swift`, added to the app target by
-`plugins/with-payment-intent.js` on prebuild). It takes **Forhandler** and **Beløp** and opens the
-link above, so no one types a URL. iOS lets only the user create an automation, so that part stays
+`plugins/with-payment-intent.js` on prebuild). It takes **Forhandler** and **Beløp** and hands the
+app the link above, so no one types a URL.
+
+The action does not open the app. iOS refuses that when the phone is locked or the app is in the
+background, which is just when Wallet runs it ("The request to open "no.amexbutikker.app"
+failed"). Instead it saves the link's parameters in the app's `UserDefaults`
+(`PaymentInbox.swift`) and posts **Betalt: <merchant>, <amount>** / "Privat eller felles?". When
+the app next becomes active, by that notification or any other way, it takes every saved payment
+(`modules/payment-inbox`) and opens `paid` for each (`src/ui/payment-inbox-router.tsx`). The
+place is matched with the phone's position then, not at the till. iOS lets only the user create an automation, so that part stays
 by hand. The setup screen (from the prompt on Steder, shown until **Det er satt opp** or a payment
 link arrives, and from Settings → Apple Pay) lists the steps:
 
@@ -76,7 +84,8 @@ Check on a phone:
 
 A second action, **Registrer annen betaling** (`RecordOtherPaymentIntent.swift`), is for a
 second Transaction automation with the user's other cards ticked. It takes only **Forhandler**
-and opens `amexbutikker://paid?merchant=…&card=other`. Paying with another card says nothing
+and saves `merchant=…&card=other` the same way, without a notification; the app handles it the
+next time it opens. Paying with another card says nothing
 about Amex, so the app saves nothing on its own: for one clear place it asks **Tok de ikke Amex?**
 (**Tok ikke Amex**, a rejected wallet report, or **Vet ikke**, nothing). It stays quiet, closing after a moment,
 when no place is clear, the place already has Ja or Nei, or it asked about that place in the

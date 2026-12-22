@@ -26,6 +26,7 @@ import { MatchingPaymentService } from './payments/matching-payment.service';
 import { KeyValueWalletSetupStorage } from './payments/key-value-wallet-setup.storage';
 import type {
   ExpoReminderNotificationsModule,
+  PaymentInbox,
   PaymentService,
   PurchaseReminder,
   WalletLinkParser,
@@ -95,6 +96,8 @@ export interface AppServices {
   /** Cancelled when a purchase is answered, so no reminder comes after. */
   readonly purchaseReminder: PurchaseReminder;
   readonly walletLinks: WalletLinkParser;
+  /** Payments the Shortcuts action saved while the app could not open; empty on the web. */
+  readonly paymentInbox: PaymentInbox | null;
   /** Whether the Apple Pay automation is set up, so the app can prompt for it once. */
   readonly walletSetup: WalletSetupStorage;
   /** Shares Bonus with the other phones in a household, sealed with a key the API never sees. */
@@ -114,6 +117,8 @@ export interface PlatformAdapters {
   readonly visitNotifier: VisitNotifier | null;
   /** Local notifications for "Privat eller felles?"; null on the web. */
   readonly reminderNotifications: ExpoReminderNotificationsModule | null;
+  /** What the Shortcuts payment action saved while the app was closed; null where there is none. */
+  readonly paymentInbox: PaymentInbox | null;
   /** The home screen widget; a Null writer where there is none. */
   readonly widgetWriter: NearbyWidgetWriter;
   /** Apple App Attest; null where there is none. */
@@ -157,6 +162,7 @@ export class CompositionRoot implements AppServices {
   public readonly payments: PaymentService;
   public readonly purchaseReminder: PurchaseReminder;
   public readonly walletLinks: WalletLinkParser;
+  public readonly paymentInbox: PaymentInbox | null;
   public readonly walletSetup: WalletSetupStorage;
   public readonly households: HouseholdService;
   public readonly native: boolean;
@@ -226,6 +232,7 @@ export class CompositionRoot implements AppServices {
     this.cards = new CachingCardReader(new FetchCardsApiClient(transport), AsyncStorage, {
       key: 'cards-v1',
     });
+    this.paymentInbox = adapters.paymentInbox;
     this.purchaseReminder =
       adapters.reminderNotifications === null
         ? new NullPurchaseReminderNotifier()
