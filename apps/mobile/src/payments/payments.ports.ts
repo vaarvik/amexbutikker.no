@@ -1,4 +1,9 @@
-import type { AcceptanceResult, PlaceId, StatusChangeResponseDto } from '@amexbutikker/contracts';
+import type {
+  AcceptanceResult,
+  GeoPoint,
+  PlaceId,
+  StatusChangeResponseDto,
+} from '@amexbutikker/contracts';
 import type { Purchase } from '../spending/spending.model';
 import type {
   AskedPlace,
@@ -51,8 +56,11 @@ export interface PaymentService {
    * place without a firm answer that the user was not asked about lately, and `quiet` otherwise.
    */
   handle(payment: WalletPayment): Promise<PaymentOutcome>;
-  /** Matches again after `offline`, without saving the purchase a second time. */
-  retry(merchant: string, purchase: Purchase | null): Promise<PaymentOutcome>;
+  /**
+   * Matches again after `offline`, without saving the purchase a second time.
+   * @param position where the phone paid; the current position when left out.
+   */
+  retry(merchant: string, purchase: Purchase | null, position?: GeoPoint): Promise<PaymentOutcome>;
   /**
    * Answers for the place the payment was made at. A declined payment was not spent, so its
    * purchase is removed from Bonus.

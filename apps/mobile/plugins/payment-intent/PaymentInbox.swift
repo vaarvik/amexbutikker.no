@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import UserNotifications
 
@@ -22,6 +23,11 @@ enum PaymentInbox {
     for (key, value) in values {
       if let value, !value.isEmpty { entry[key] = value }
     }
+    // Where the phone paid, so the place is matched there and not where the app is opened.
+    if let here = await lastPosition() {
+      entry["lat"] = String(here.coordinate.latitude)
+      entry["lng"] = String(here.coordinate.longitude)
+    }
     let defaults = UserDefaults.standard
     var saved = defaults.array(forKey: key) as? [[String: String]] ?? []
     saved.append(entry)
@@ -37,4 +43,18 @@ enum PaymentInbox {
     // Without permission there is no notification; the payment still waits for the app.
     try? await UNUserNotificationCenter.current().add(request)
   }
+
+  /// The phone's last known position if it is recent and fairly precise. It is the one iOS
+  /// already has (visit detection keeps it fresh), so the action does not wait for a new fix.
+  @MainActor
+  private static func lastPosition() -> CLLocation? {
+    guard let location = CLLocationManager().location,
+      abs(location.timestamp.timeIntervalSinceNow) < maxAge,
+      location.horizontalAccuracy >= 0, location.horizontalAccuracy < maxAccuracy
+    else { return nil }
+    return location
+  }
+
+  private static let maxAge: TimeInterval = 10 * 60
+  private static let maxAccuracy: CLLocationAccuracy = 500
 }

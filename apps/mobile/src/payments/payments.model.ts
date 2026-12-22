@@ -1,5 +1,5 @@
 import { PlaceIdSchema } from '@amexbutikker/contracts';
-import type { MatchCandidateDto, PlaceId, PlaceStatusDto } from '@amexbutikker/contracts';
+import type { GeoPoint, MatchCandidateDto, PlaceId, PlaceStatusDto } from '@amexbutikker/contracts';
 import { z } from 'zod';
 import type { Purchase } from '../spending/spending.model';
 
@@ -18,6 +18,11 @@ export interface WalletPayment {
   /** Whole kroner; null when the shortcut sent none or it was not in NOK. Stays on the phone. */
   readonly amountNok: number | null;
   readonly card: PaymentCard;
+  /**
+   * Where the phone was when it paid (`lat`/`lng` in the link, from the Shortcuts action). The
+   * place is matched there instead of where the phone is when the app handles the payment.
+   */
+  readonly position?: GeoPoint;
 }
 
 /** What happened to a payment, for the screen to show. */

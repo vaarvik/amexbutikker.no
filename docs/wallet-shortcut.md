@@ -45,7 +45,13 @@ failed"). Instead it saves the link's parameters in the app's `UserDefaults`
 (`PaymentInbox.swift`) and posts **Betalt: <merchant>, <amount>** / "Privat eller felles?". When
 the app next becomes active, by that notification or any other way, it takes every saved payment
 (`modules/payment-inbox`) and opens `paid` for each (`src/ui/payment-inbox-router.tsx`). The
-place is matched with the phone's position then, not at the till. iOS lets only the user create an automation, so that part stays
+action also saves the phone's last known position (at most 10 minutes old and 500 m off), so
+the place is matched where the phone paid, not where the app is opened.
+
+The payment screen asks only what the shortcut cannot know: **Privat**/**Felles** and a note.
+An Amex payment that went through is the answer, so a clear place gets "Tar Amex" without asking;
+when several places fit, tapping **Her** on one is optional. **Kortet ble avvist** and
+**Feil sted?** stay for the rare correction. iOS lets only the user create an automation, so that part stays
 by hand. The setup screen (from the prompt on Steder, shown until **Det er satt opp** or a payment
 link arrives, and from Settings → Apple Pay) lists the steps:
 

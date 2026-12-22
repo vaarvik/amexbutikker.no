@@ -17,6 +17,16 @@ describe('ShortcutWalletLinkParser', () => {
     expect(parser.parse({ merchant: 'Forhandler', amount: 'Beløp' })).toBeNull();
   });
 
+  it('reads where the phone paid, and ignores a position off the globe or half given', () => {
+    expect(parser.parse({ merchant: 'X', lat: '59.9139', lng: '10.7522' })?.position).toEqual({
+      lat: 59.9139,
+      lng: 10.7522,
+    });
+    expect(parser.parse({ merchant: 'X', lat: '95', lng: '10' })).not.toHaveProperty('position');
+    expect(parser.parse({ merchant: 'X', lat: '59.9' })).not.toHaveProperty('position');
+    expect(parser.parse({ merchant: 'X', lat: 'nord', lng: '10' })).not.toHaveProperty('position');
+  });
+
   it('reads card=other from "Registrer annen betaling"', () => {
     expect(parser.parse({ merchant: 'X', card: 'other' })?.card).toBe('other');
     expect(parser.parse({ merchant: 'X', card: 'visa' })?.card).toBe('amex');

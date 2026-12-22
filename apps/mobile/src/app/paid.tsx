@@ -207,11 +207,12 @@ export default function PaidScreen() {
           <Text style={[styles.note, text]}>
             Fikk ikke kontakt, så stedet for «{screen.merchantName}» er ikke funnet ennå.
           </Text>
-          {purchaseBlock}
           <Pressable
             onPress={() => {
               setScreen({ type: 'loading' });
-              void payments.retry(screen.merchantName, screen.purchase).then(setScreen);
+              void payments
+                .retry(screen.merchantName, screen.purchase, payment?.position)
+                .then(setScreen);
             }}
             accessibilityRole="button"
             style={[styles.primary, { backgroundColor: palette.accent }]}
@@ -228,7 +229,6 @@ export default function PaidScreen() {
           <Text style={[styles.note, text]}>
             Fant ikke «{screen.merchantName}» blant stedene i nærheten.
           </Text>
-          {purchaseBlock}
           <Pressable
             onPress={() => {
               router.replace({ pathname: '/add', params: { name: screen.merchantName } });
@@ -246,9 +246,7 @@ export default function PaidScreen() {
       const { candidate, status } = screen;
       body = (
         <>
-          <Text style={[styles.note, text]}>
-            Takk! Du betalte med Amex hos {candidate.place.name}, så vi har lagret at de tar Amex.
-          </Text>
+          <Text style={[styles.note, text]}>Lagret at {candidate.place.name} tar Amex.</Text>
           <View style={[styles.group, styles.answered, { backgroundColor: palette.card }]}>
             <View style={styles.place}>
               <CategoryIcon category={candidate.place.category} />
@@ -269,7 +267,6 @@ export default function PaidScreen() {
                 : {})}
             />
           </View>
-          {purchaseBlock}
           <View style={styles.actions}>
             <Pressable
               disabled={busy}
@@ -290,27 +287,6 @@ export default function PaidScreen() {
               style={[styles.secondary, { borderColor: palette.border }]}
             >
               <Text style={[styles.secondaryText, text]}>Kortet ble avvist</Text>
-            </Pressable>
-            <Pressable
-              disabled={busy}
-              onPress={() => {
-                act(
-                  () => payments.undo(candidate.place.id),
-                  () => {
-                    setScreen({
-                      type: 'pick',
-                      merchantName: candidate.place.name,
-                      candidates: screen.candidates,
-                      purchase: screen.purchase,
-                    });
-                    setNote('Svaret er tatt bort.');
-                  },
-                );
-              }}
-              accessibilityRole="button"
-              style={[styles.secondary, { borderColor: palette.border }]}
-            >
-              <Text style={[styles.secondaryText, text]}>Angre</Text>
             </Pressable>
           </View>
           <Pressable
@@ -425,10 +401,9 @@ export default function PaidScreen() {
         <>
           <Text style={[styles.note, muted]}>
             {candidates.length === 0
-              ? 'Finn stedet i søket eller legg det til, så teller svaret ditt der.'
-              : `Flere steder passer med «${screen.merchantName}». Velg der du betalte.`}
+              ? 'Finn stedet i søket eller legg det til, så teller betalingen der.'
+              : `Flere steder passer med «${screen.merchantName}». Trykk der du betalte, så lagres det at de tar Amex. Valgfritt.`}
           </Text>
-          {purchaseBlock}
           {candidates.length === 0 ? null : (
             <View style={[styles.group, { backgroundColor: palette.card }]}>
               {candidates.map((candidate, index) => {
@@ -465,28 +440,23 @@ export default function PaidScreen() {
                     </View>
                     {row === 'accepted' || row === 'rejected' ? null : (
                       <View style={styles.buttons}>
-                        {(['accepted', 'rejected'] as const).map((result) => (
-                          <Pressable
-                            key={result}
-                            disabled={row === 'sending'}
-                            onPress={() => {
-                              answerRow(candidate.place.id, result);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${candidate.place.name}: ${result === 'accepted' ? 'Det funket' : 'Ble avvist'}`}
-                            style={({ pressed }) => [
-                              styles.answer,
-                              {
-                                backgroundColor: STATUS_COLORS[result],
-                                opacity: pressed || row === 'sending' ? 0.7 : 1,
-                              },
-                            ]}
-                          >
-                            <Text style={styles.answerText}>
-                              {result === 'accepted' ? 'Det funket' : 'Ble avvist'}
-                            </Text>
-                          </Pressable>
-                        ))}
+                        <Pressable
+                          disabled={row === 'sending'}
+                          onPress={() => {
+                            answerRow(candidate.place.id, 'accepted');
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Betalte hos ${candidate.place.name}`}
+                          style={({ pressed }) => [
+                            styles.answer,
+                            {
+                              backgroundColor: STATUS_COLORS.accepted,
+                              opacity: pressed || row === 'sending' ? 0.7 : 1,
+                            },
+                          ]}
+                        >
+                          <Text style={styles.answerText}>Her</Text>
+                        </Pressable>
                       </View>
                     )}
                   </View>
@@ -520,6 +490,7 @@ export default function PaidScreen() {
       contentContainerStyle={styles.content}
     >
       {header}
+      {purchaseBlock}
       {body}
       {note === null ? null : (
         <Text accessibilityLiveRegion="polite" style={[styles.note, text]}>

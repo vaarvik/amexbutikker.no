@@ -1,6 +1,7 @@
 import type {
   AcceptanceResult,
   Clock,
+  GeoPoint,
   MatchCandidateDto,
   PlaceId,
   StatusChangeResponseDto,
@@ -48,7 +49,7 @@ export class MatchingPaymentService implements PaymentService {
       return { type: 'duplicate' };
     }
     if (payment.card === 'other') {
-      return this.ask(payment.merchant);
+      return this.ask(payment.merchant, payment.position);
     }
     const purchase =
       payment.amountNok === null
@@ -64,12 +65,16 @@ export class MatchingPaymentService implements PaymentService {
     if (purchase !== null) {
       await this.reminder.remind(purchase);
     }
-    return this.retry(payment.merchant, purchase);
+    return this.retry(payment.merchant, purchase, payment.position);
   }
 
-  public async retry(merchant: string, purchase: Purchase | null): Promise<PaymentOutcome> {
+  public async retry(
+    merchant: string,
+    purchase: Purchase | null,
+    position?: GeoPoint,
+  ): Promise<PaymentOutcome> {
     try {
-      return await this.match(merchant, purchase);
+      return await this.match(merchant, purchase, position);
     } catch {
       return { type: 'offline', merchantName: merchant, purchase };
     }
@@ -93,10 +98,10 @@ export class MatchingPaymentService implements PaymentService {
   }
 
   /** The other-card path: asks about one clear place at most once per `askAgainAfterMs`. */
-  private async ask(merchant: string): Promise<PaymentOutcome> {
+  private async ask(merchant: string, position?: GeoPoint): Promise<PaymentOutcome> {
     let candidate: MatchCandidateDto | null;
     try {
-      candidate = (await this.findClear(merchant)).clear;
+      candidate = (await this.findClear(merchant, position)).clear;
     } catch {
       return { type: 'quiet', candidate: null };
     }
@@ -115,8 +120,9 @@ export class MatchingPaymentService implements PaymentService {
     return { type: 'ask', candidate };
   }
 
-  private async findClear(merchant: string) {
-    const here = await this.location.findCurrent();
+  /** Matches where the phone paid when known, otherwise where it is now. */
+  private async findClear(merchant: string, position?: GeoPoint) {
+    const here = position ?? (await this.location.findCurrent());
     const match = await this.places.matchPayment({
       merchant,
       ...(here === null ? {} : { lat: here.lat, lng: here.lng }),
@@ -129,8 +135,12 @@ export class MatchingPaymentService implements PaymentService {
     return { match, clear };
   }
 
-  private async match(merchant: string, purchase: Purchase | null): Promise<PaymentOutcome> {
-    const { match, clear } = await this.findClear(merchant);
+  private async match(
+    merchant: string,
+    purchase: Purchase | null,
+    position?: GeoPoint,
+  ): Promise<PaymentOutcome> {
+    const { match, clear } = await this.findClear(merchant, position);
     const merchantName = match.merchantName ?? merchant;
     if (clear !== null) {
       const answered = await this.answerClear(clear, match.candidates, purchase);

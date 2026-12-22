@@ -195,6 +195,19 @@ describe('MatchingPaymentService', () => {
     expect((await spending.overview()).purchases).toEqual([]);
   });
 
+  it('matches where the phone paid when the payment says so, not where it is now', async () => {
+    const { api, service } = setup(clear);
+    const paidAt = { lat: 60.39, lng: 5.32 };
+
+    await service.handle({ merchant: 'Kafé Åsen', amountNok: 49, card: 'amex', position: paidAt });
+    await service.retry('Kafé Åsen', null, paidAt);
+
+    expect(api.matches).toEqual([
+      { merchant: 'Kafé Åsen', ...paidAt },
+      { merchant: 'Kafé Åsen', ...paidAt },
+    ]);
+  });
+
   it('lets the user choose when several places are likely', async () => {
     const response: MatchPaymentResponseDto = { ...clear, decision: { type: 'choose' } };
     const { api, service } = setup(response);
