@@ -34,6 +34,8 @@ import type {
 } from './payments/payments.ports';
 import { ExpoPurchaseReminderNotifier } from './payments/expo-purchase-reminder.notifier';
 import { NullPurchaseReminderNotifier } from './payments/null-purchase-reminder.notifier';
+import { ExpoSplitNoticeNotifier } from './spending/expo-split-notice.notifier';
+import { NullSplitNoticeNotifier } from './spending/null-split-notice.notifier';
 import { ShortcutWalletLinkParser } from './payments/shortcut-wallet-link.parser';
 import { FetchJsonTransport } from './shared/fetch-json.transport';
 import type { KeyValueStorage, RandomBytesModule } from './shared/shared.ports';
@@ -199,6 +201,7 @@ export class CompositionRoot implements AppServices {
     const spendingStorage = new KeyValueSpendingStorage(AsyncStorage, { key: 'spending-v1' });
     const replay = new ReplayingSpendingStateCalculator();
     const spendingChanges = new ForwardingSpendingChangeNotifier();
+    this.spendingPresenter = new NorwegianSpendingPresenter();
     this.spending = new StoredSpendingService(
       spendingStorage,
       new PeriodMilestoneProgressCalculator(),
@@ -210,6 +213,10 @@ export class CompositionRoot implements AppServices {
       clock,
       new SummingSpendingShareCalculator(),
       new KeyValueMemberIdProvider(AsyncStorage, new RandomIdGenerator(), { key: 'member-id-v1' }),
+      adapters.reminderNotifications === null
+        ? new NullSplitNoticeNotifier()
+        : new ExpoSplitNoticeNotifier(adapters.reminderNotifications, this.spendingPresenter),
+      { splitNoticeDays: 7 },
     );
     const households = new SyncingHouseholdService(
       new FetchHouseholdsApiClient(transport, this.session),
@@ -228,7 +235,6 @@ export class CompositionRoot implements AppServices {
     );
     spendingChanges.attach(households);
     this.households = households;
-    this.spendingPresenter = new NorwegianSpendingPresenter();
     this.cards = new CachingCardReader(new FetchCardsApiClient(transport), AsyncStorage, {
       key: 'cards-v1',
     });

@@ -86,13 +86,16 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
             if (entry.kind !== 'purchase' || entry.id !== change.entryId) {
               return entry;
             }
-            const { note, unconfirmed, ...rest } = entry;
+            const { note, unconfirmed, portions, ...rest } = entry;
+            const nextPortions =
+              change.split === 'split' ? (change.portions ?? portions) : undefined;
             const nextNote = change.note === undefined ? note : change.note;
             const stillUnconfirmed = unconfirmed === true && change.confirmed !== true;
             return {
               ...rest,
               paidBy: change.paidBy,
               split: change.split,
+              ...(nextPortions === undefined ? {} : { portions: nextPortions }),
               ...(change.date === undefined ? {} : { date: change.date }),
               ...(change.amountNok === undefined ? {} : { amountNok: change.amountNok }),
               ...(change.merchant === undefined ? {} : { merchant: change.merchant }),

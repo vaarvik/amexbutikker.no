@@ -92,6 +92,32 @@ describe('ReplayingSpendingStateCalculator', () => {
     expect(changes.every((each) => each.at === AT)).toBe(true);
   });
 
+  it('keeps a Split purchase’s parts until it is no longer split', () => {
+    const portions = [
+      { memberId: 'me', amountNok: 60 },
+      { memberId: 'kari', amountNok: 40 },
+    ];
+    const split = calculator.apply(EMPTY_SPENDING_STATE, [
+      { id: 'a', at: AT, kind: 'entry_added', entry: purchase('2026-11-01', 100, 'p1') },
+      {
+        id: 'b',
+        at: AT,
+        kind: 'purchase_updated',
+        entryId: 'p1',
+        paidBy: 'me',
+        split: 'split',
+        portions,
+      },
+      { id: 'c', at: AT, kind: 'purchase_updated', entryId: 'p1', paidBy: 'kari', split: 'split' },
+    ]);
+    expect(split.entries[0]).toMatchObject({ paidBy: 'kari', split: 'split', portions });
+
+    const shared = calculator.apply(split, [
+      { id: 'd', at: AT, kind: 'purchase_updated', entryId: 'p1', paidBy: 'kari', split: 'shared' },
+    ]);
+    expect(shared.entries[0]).not.toHaveProperty('portions');
+  });
+
   it('keeps every oppgjør, oldest first and each day once, and takes one away', () => {
     const state = calculator.apply(EMPTY_SPENDING_STATE, [
       { id: 'c1', at: AT, kind: 'shares_checkpointed', date: '2026-12-01' },

@@ -6,6 +6,7 @@ import type {
   MilestonePeriod,
   MilestoneProgress,
   Purchase,
+  PurchasePortion,
   PurchaseSplit,
   SpendingChange,
   SpendingEntry,
@@ -80,6 +81,39 @@ export interface SpendingShareCalculator {
   ): SpendingShares | null;
 }
 
+/** "Johann delte et kjøp med deg": a Split purchase someone else paid gave this phone a part. */
+export interface SplitNotice {
+  readonly purchaseId: string;
+  /** The payer's name; empty when they have not named themselves. */
+  readonly byName: string;
+  readonly merchant: string | null;
+  readonly myNok: number;
+  readonly totalNok: number;
+}
+
+/** Tells this phone's owner about a part of a purchase they were given. */
+export interface SplitNoticeNotifier {
+  /** Never throws: without permission there is simply no notice. */
+  notify(notice: SplitNotice): Promise<void>;
+}
+
+/** The part of expo-notifications the split notice uses. */
+export interface ExpoSplitNotificationsModule {
+  scheduleNotificationAsync(request: {
+    readonly identifier: string;
+    readonly content: {
+      readonly title: string;
+      readonly body: string;
+      readonly data: Readonly<Record<string, string>>;
+    };
+    readonly trigger: {
+      readonly type: 'timeInterval';
+      readonly seconds: number;
+      readonly repeats: false;
+    };
+  }): Promise<string>;
+}
+
 /** This phone's member id: random, made once and kept on the phone. */
 export interface MemberIdProvider {
   current(): Promise<string>;
@@ -106,6 +140,8 @@ export interface NewPurchase {
   readonly source?: SpendingSource;
   /** Defaults to `private`. Paid by this phone's member. */
   readonly split?: PurchaseSplit;
+  /** With `split`: each person's part, adding up to `amountNok`. */
+  readonly portions?: readonly PurchasePortion[];
   /** Privat or Felles is not chosen yet (Apple Pay); `split` is then ignored. */
   readonly unconfirmed?: true;
 }
@@ -114,6 +150,11 @@ export interface NewPurchase {
 export interface PurchaseUpdate {
   readonly paidBy: string | null;
   readonly split: PurchaseSplit;
+  /**
+   * With `split`: each person's part, adding up to the amount (the corrected one when given).
+   * Left out, a Split purchase keeps its parts, so the amount cannot change without them.
+   */
+  readonly portions?: readonly PurchasePortion[];
   /** Corrections; left out, the purchase keeps what it has. */
   readonly date?: LocalDate;
   readonly amountNok?: number;
@@ -176,7 +217,10 @@ export interface SpendingService {
   /** Records "spent so far in this milestone's period", as of today. */
   updateTotal(milestoneId: string, amountNok: number): Promise<SpendingOverview>;
   removeEntry(id: string): Promise<SpendingOverview>;
-  /** Changes who paid a purchase and whom it is for, and corrects its amount, date or place. */
+  /**
+   * Changes who paid a purchase and whom it is for, and corrects its amount, date or place.
+   * Rejects Split parts that do not add up to the amount.
+   */
   updatePurchase(id: string, update: PurchaseUpdate): Promise<SpendingOverview>;
   /** Names this phone's member, as the other phones in the household see it. */
   nameMe(name: string): Promise<SpendingOverview>;
@@ -207,7 +251,8 @@ export interface SpendingService {
   removeMilestone(id: string): Promise<SpendingOverview>;
   /**
    * Merges changes from the other phones in the household. They are not passed on to the
-   * notifier again.
+   * notifier again. A recent Split purchase someone else paid that now gives this phone a part
+   * (a new one, or a changed part) is told to the split notifier.
    */
   receive(changes: readonly SpendingChange[]): Promise<SpendingOverview>;
   /** Today on the phone, the default date for a new purchase. */

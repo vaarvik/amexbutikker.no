@@ -3,6 +3,7 @@ import type {
   LocalDate,
   Milestone,
   Purchase,
+  PurchasePortion,
   SpendingChange,
   SpendingState,
 } from './spending.model';
@@ -22,8 +23,16 @@ import type {
   SpendingShareCalculator,
   SpendingStateCalculator,
   SpendingStorage,
+  SplitNoticeNotifier,
   YearSpendingSummarizer,
 } from './spending.ports';
+
+export interface StoredSpendingServiceConfig {
+  /** A Split purchase dated longer ago than this is not told about (e.g. when joining). */
+  readonly splitNoticeDays: number;
+}
+
+const DAY_MS = 86_400_000;
 
 /** What a change looks like before it gets its id and time. */
 type ChangeBody = SpendingChange extends infer C
@@ -49,6 +58,8 @@ export class StoredSpendingService implements SpendingService {
     private readonly clock: Clock,
     private readonly shares: SpendingShareCalculator,
     private readonly me: MemberIdProvider,
+    private readonly splitNotices: SplitNoticeNotifier,
+    private readonly config: StoredSpendingServiceConfig,
   ) {}
 
   public async overview(): Promise<SpendingOverview> {
@@ -61,6 +72,11 @@ export class StoredSpendingService implements SpendingService {
   }
 
   public async recordPurchase(purchase: NewPurchase): Promise<Purchase> {
+    const portions = this.checkedPortions(
+      purchase.unconfirmed === true ? undefined : purchase.split,
+      purchase.portions,
+      purchase.amountNok,
+    );
     const added: Purchase = {
       kind: 'purchase',
       id: this.ids.next(),
@@ -73,6 +89,7 @@ export class StoredSpendingService implements SpendingService {
       ...(purchase.unconfirmed === true
         ? { split: 'shared', unconfirmed: true }
         : { split: purchase.split ?? 'private' }),
+      ...(portions === undefined ? {} : { portions }),
     };
     await this.change(() => [{ kind: 'entry_added', entry: added }]);
     return added;
@@ -97,13 +114,28 @@ export class StoredSpendingService implements SpendingService {
     return this.change(() => [{ kind: 'entry_removed', entryId: id }]);
   }
 
-  public updatePurchase(id: string, update: PurchaseUpdate): Promise<SpendingOverview> {
+  public async updatePurchase(id: string, update: PurchaseUpdate): Promise<SpendingOverview> {
+    if (update.split === 'split') {
+      const current = (await this.storage.find()).entries.find(
+        (entry): entry is Purchase => entry.kind === 'purchase' && entry.id === id,
+      );
+      if (current !== undefined) {
+        this.checkedPortions(
+          'split',
+          update.portions ?? current.portions,
+          update.amountNok ?? current.amountNok,
+        );
+      }
+    }
     return this.change(() => [
       {
         kind: 'purchase_updated',
         entryId: id,
         paidBy: update.paidBy,
         split: update.split,
+        ...(update.split === 'split' && update.portions !== undefined
+          ? { portions: update.portions.filter((portion) => portion.amountNok > 0) }
+          : {}),
         ...(update.date === undefined ? {} : { date: update.date }),
         ...(update.amountNok === undefined ? {} : { amountNok: update.amountNok }),
         ...(update.merchant === undefined
@@ -133,14 +165,24 @@ export class StoredSpendingService implements SpendingService {
       return this.present(state);
     }
     await this.me.adopt(id);
+    const moved = (portions: readonly PurchasePortion[]) =>
+      portions.map((portion) =>
+        portion.memberId === old ? { ...portion, memberId: id } : portion,
+      );
     return this.change((current) =>
       current.entries
-        .filter((entry): entry is Purchase => entry.kind === 'purchase' && entry.paidBy === old)
+        .filter(
+          (entry): entry is Purchase =>
+            entry.kind === 'purchase' &&
+            (entry.paidBy === old ||
+              (entry.portions ?? []).some((portion) => portion.memberId === old)),
+        )
         .map((purchase) => ({
           kind: 'purchase_updated',
           entryId: purchase.id,
-          paidBy: id,
+          paidBy: purchase.paidBy === old ? id : purchase.paidBy,
           split: purchase.split,
+          ...(purchase.portions === undefined ? {} : { portions: moved(purchase.portions) }),
         })),
     );
   }
@@ -220,9 +262,62 @@ export class StoredSpendingService implements SpendingService {
   }
 
   public async receive(changes: readonly SpendingChange[]): Promise<SpendingOverview> {
-    const next = this.replay.apply(await this.storage.find(), changes);
+    const before = await this.storage.find();
+    const next = this.replay.apply(before, changes);
     await this.storage.save(next);
+    await this.tellSplits(before, next);
     return this.present(next);
+  }
+
+  /** Split parts must add up to the amount; parts of nothing are left out. */
+  private checkedPortions(
+    split: NewPurchase['split'],
+    portions: readonly PurchasePortion[] | undefined,
+    amountNok: number,
+  ): readonly PurchasePortion[] | undefined {
+    if (split !== 'split') {
+      return undefined;
+    }
+    const kept = (portions ?? []).filter((portion) => portion.amountNok > 0);
+    const sum = kept.reduce((total, portion) => total + portion.amountNok, 0);
+    const people = new Set(kept.map((portion) => portion.memberId));
+    if (sum !== amountNok || people.size !== kept.length) {
+      throw new RangeError(`Split parts add up to ${String(sum)}, not ${String(amountNok)}`);
+    }
+    return kept;
+  }
+
+  /** Tells about each recent Split purchase someone else paid where this phone's part changed. */
+  private async tellSplits(before: SpendingState, next: SpendingState): Promise<void> {
+    const me = await this.me.current();
+    const today = Date.parse(this.dates.today());
+    const partOf = (state: SpendingState, id: string) => {
+      const purchase = state.entries.find((entry) => entry.kind === 'purchase' && entry.id === id);
+      return purchase?.kind === 'purchase' && purchase.split === 'split'
+        ? (purchase.portions?.find((portion) => portion.memberId === me)?.amountNok ?? 0)
+        : 0;
+    };
+    for (const entry of next.entries) {
+      if (
+        entry.kind !== 'purchase' ||
+        entry.split !== 'split' ||
+        entry.paidBy === null ||
+        entry.paidBy === me ||
+        today - Date.parse(entry.date) > this.config.splitNoticeDays * DAY_MS
+      ) {
+        continue;
+      }
+      const mine = partOf(next, entry.id);
+      if (mine > 0 && mine !== partOf(before, entry.id)) {
+        await this.splitNotices.notify({
+          purchaseId: entry.id,
+          byName: next.members.find((member) => member.id === entry.paidBy)?.name ?? '',
+          merchant: entry.merchant,
+          myNok: mine,
+          totalNok: entry.amountNok,
+        });
+      }
+    }
   }
 
   public today(): LocalDate {

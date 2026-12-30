@@ -1,3 +1,4 @@
+import { NullSplitNoticeNotifier } from '../../src/spending/null-split-notice.notifier';
 import type { Milestone, Purchase, SpentTotal } from '../../src/spending/spending.model';
 import type { Clock } from '@amexbutikker/contracts';
 import { SummingSpendingShareCalculator } from '../../src/spending/summing-spending-share.calculator';
@@ -11,6 +12,7 @@ import type {
   MemberIdProvider,
   SpendingChangeNotifier,
   SpendingStorage,
+  SplitNoticeNotifier,
 } from '../../src/spending/spending.ports';
 import { StoredSpendingService } from '../../src/spending/stored-spending.service';
 
@@ -97,6 +99,7 @@ export function spendingService(
   dates: LocalDateProvider = new FixedLocalDateProvider('2026-11-07'),
   notifier: SpendingChangeNotifier = new NullSpendingChangeNotifier(),
   me: MemberIdProvider = new FixedMemberIdProvider(),
+  splitNotices: SplitNoticeNotifier = new NullSplitNoticeNotifier(),
 ): StoredSpendingService {
   return new StoredSpendingService(
     storage,
@@ -109,5 +112,7 @@ export function spendingService(
     new FixedClock(),
     new SummingSpendingShareCalculator(),
     me,
+    splitNotices,
+    { splitNoticeDays: 7 },
   );
 }

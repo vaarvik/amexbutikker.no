@@ -3,8 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { KeyValueSpendingStorage } from '../../src/spending/key-value-spending.storage';
 import { MapKeyValueStorage } from '../shared/mobile-test.data';
 import type { SpendingChange } from '../../src/spending/spending.model';
-import type { SpendingChangeNotifier } from '../../src/spending/spending.ports';
-import { FixedLocalDateProvider, purchase, spendingService } from './spending-test.data';
+import type {
+  SpendingChangeNotifier,
+  SplitNotice,
+  SplitNoticeNotifier,
+} from '../../src/spending/spending.ports';
+import {
+  FixedLocalDateProvider,
+  FixedMemberIdProvider,
+  purchase,
+  spendingService,
+} from './spending-test.data';
 
 function card(id: string, goals: Card['goals']): Card {
   return {
@@ -33,7 +42,196 @@ function setup() {
   return { service, storage, dates };
 }
 
+class RecordingSplitNotices implements SplitNoticeNotifier {
+  public readonly notices: SplitNotice[] = [];
+
+  public notify(notice: SplitNotice): Promise<void> {
+    this.notices.push(notice);
+    return Promise.resolve();
+  }
+}
+
+function theirSplit(id: string, date: string, mine: number, at = '2026-11-07T10:00:00.000Z') {
+  return {
+    id: `c-${id}-${String(mine)}`,
+    at,
+    kind: 'entry_added' as const,
+    entry: {
+      ...purchase(date, 400, id),
+      merchant: 'Kiwi',
+      paidBy: 'kari',
+      split: 'split' as const,
+      portions: [
+        { memberId: 'kari', amountNok: 400 - mine },
+        { memberId: 'me', amountNok: mine },
+      ],
+    },
+  };
+}
+
 describe('StoredSpendingService', () => {
+  describe('Split', () => {
+    it('saves the parts and counts each as that person’s own', async () => {
+      const { service } = setup();
+      await service.nameMe('Johann');
+      await service.recordPurchase({ date: '2026-11-07', amountNok: 50, split: 'private' });
+      const split = await service.recordPurchase({
+        date: '2026-11-07',
+        amountNok: 400,
+        split: 'split',
+        portions: [
+          { memberId: 'me', amountNok: 300 },
+          { memberId: 'kari', amountNok: 100 },
+          { memberId: 'nobody', amountNok: 0 },
+        ],
+      });
+
+      expect(split.portions).toEqual([
+        { memberId: 'me', amountNok: 300 },
+        { memberId: 'kari', amountNok: 100 },
+      ]);
+      const shares = (await service.overview()).shares;
+      expect(shares?.sharedNok).toBe(0);
+      expect(shares?.members.map((share) => [share.member.id, share.privateNok])).toEqual([
+        ['me', 350],
+        ['kari', 100],
+      ]);
+    });
+
+    it('refuses parts that do not add up or name someone twice', async () => {
+      const { service } = setup();
+
+      await expect(
+        service.recordPurchase({
+          date: '2026-11-07',
+          amountNok: 400,
+          split: 'split',
+          portions: [{ memberId: 'me', amountNok: 300 }],
+        }),
+      ).rejects.toThrow(RangeError);
+      await expect(
+        service.recordPurchase({
+          date: '2026-11-07',
+          amountNok: 400,
+          split: 'split',
+          portions: [
+            { memberId: 'me', amountNok: 200 },
+            { memberId: 'me', amountNok: 200 },
+          ],
+        }),
+      ).rejects.toThrow(RangeError);
+      expect((await service.overview()).purchases).toEqual([]);
+    });
+
+    it('changes the parts with the amount, and not the amount without them', async () => {
+      const { service } = setup();
+      const bought = await service.recordPurchase({ date: '2026-11-07', amountNok: 400 });
+
+      await service.updatePurchase(bought.id, {
+        paidBy: 'me',
+        split: 'split',
+        portions: [
+          { memberId: 'me', amountNok: 200 },
+          { memberId: 'kari', amountNok: 200 },
+        ],
+      });
+      await expect(
+        service.updatePurchase(bought.id, { paidBy: 'me', split: 'split', amountNok: 500 }),
+      ).rejects.toThrow(RangeError);
+      const overview = await service.updatePurchase(bought.id, {
+        paidBy: 'me',
+        split: 'split',
+        amountNok: 500,
+        portions: [
+          { memberId: 'me', amountNok: 100 },
+          { memberId: 'kari', amountNok: 400 },
+        ],
+      });
+
+      expect(overview.purchases[0]).toMatchObject({
+        amountNok: 500,
+        split: 'split',
+        portions: [
+          { memberId: 'me', amountNok: 100 },
+          { memberId: 'kari', amountNok: 400 },
+        ],
+      });
+
+      const back = await service.updatePurchase(bought.id, { paidBy: 'me', split: 'shared' });
+      expect(back.purchases[0]).not.toHaveProperty('portions');
+    });
+
+    it('moves this phone’s parts along when it takes over another member', async () => {
+      const storage = new KeyValueSpendingStorage(new MapKeyValueStorage(), { key: 'spending' });
+      const me = new FixedMemberIdProvider('new');
+      const service = spendingService(storage, undefined, undefined, me);
+      const added = theirSplit('p1', '2026-11-07', 150);
+      await service.receive([
+        {
+          id: 'n',
+          at: '2026-11-07T10:00:00.000Z',
+          kind: 'member_named',
+          member: { id: 'old', name: 'Johann' },
+        },
+        {
+          ...added,
+          entry: {
+            ...added.entry,
+            portions: [
+              { memberId: 'kari', amountNok: 250 },
+              { memberId: 'new', amountNok: 150 },
+            ],
+          },
+        },
+      ]);
+
+      const overview = await service.becomeMember('old');
+
+      expect(overview.purchases[0]?.portions).toEqual([
+        { memberId: 'kari', amountNok: 250 },
+        { memberId: 'old', amountNok: 150 },
+      ]);
+      expect(overview.purchases[0]?.paidBy).toBe('kari');
+    });
+
+    it('tells about a recent part someone else gave this phone, once per change', async () => {
+      const storage = new KeyValueSpendingStorage(new MapKeyValueStorage(), { key: 'spending' });
+      const notices = new RecordingSplitNotices();
+      const service = spendingService(storage, undefined, undefined, undefined, notices);
+      await service.receive([
+        {
+          id: 'n',
+          at: '2026-11-07T10:00:00.000Z',
+          kind: 'member_named',
+          member: { id: 'kari', name: 'Kari' },
+        },
+        theirSplit('p1', '2026-11-06', 150),
+        // Too old to tell about, e.g. when joining a household.
+        theirSplit('p2', '2026-10-01', 100),
+      ]);
+      await service.receive([theirSplit('p1', '2026-11-06', 150)]);
+      await service.receive([
+        {
+          id: 'u',
+          at: '2026-11-07T11:00:00.000Z',
+          kind: 'purchase_updated',
+          entryId: 'p1',
+          paidBy: 'kari',
+          split: 'split',
+          portions: [
+            { memberId: 'kari', amountNok: 200 },
+            { memberId: 'me', amountNok: 200 },
+          ],
+        },
+      ]);
+
+      expect(notices.notices).toEqual([
+        { purchaseId: 'p1', byName: 'Kari', merchant: 'Kiwi', myNok: 150, totalNok: 400 },
+        { purchaseId: 'p1', byName: 'Kari', merchant: 'Kiwi', myNok: 200, totalNok: 400 },
+      ]);
+    });
+  });
+
   it('starts empty, without a card', async () => {
     const { storage } = setup();
     const service = spendingService(storage);

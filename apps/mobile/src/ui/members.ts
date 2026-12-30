@@ -3,7 +3,27 @@ import type { PurchaseSplit, SpendingMember, SpendingShares } from '../spending/
 export const SPLIT_OPTIONS: readonly { readonly value: PurchaseSplit; readonly label: string }[] = [
   { value: 'shared', label: 'Felles' },
   { value: 'private', label: 'Privat' },
+  { value: 'split', label: 'Split' },
 ];
+
+/** Felles and Privat only: Split needs two people. */
+export function splitOptions(people: number) {
+  return people < 2 ? SPLIT_OPTIONS.filter((option) => option.value !== 'split') : SPLIT_OPTIONS;
+}
+
+/**
+ * Who can pay or get a part: this phone, everyone named in the household (also before their first
+ * purchase), and the payer as it is now.
+ */
+export function householdPeople(
+  me: string,
+  members: readonly SpendingMember[],
+  paidBy: string | null = null,
+): readonly { readonly id: string; readonly label: string }[] {
+  return [me, ...members.map((member) => member.id), ...(paidBy === null ? [] : [paidBy])]
+    .filter((id, index, all) => all.indexOf(id) === index)
+    .map((id) => ({ id, label: memberLabel(id, members, me) }));
+}
 
 /** One line in the Bonus fordeling card. */
 export interface ShareBreakdownRow {

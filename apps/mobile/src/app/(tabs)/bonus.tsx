@@ -50,8 +50,13 @@ function matches(purchase: Purchase, filter: PurchaseFilter): boolean {
   if (filter === 'shared') {
     return purchase.split === 'shared';
   }
-  // A person's own: what they paid for themselves. Shared purchases are under Felles.
-  return purchase.split === 'private' && purchase.paidBy === filter.slice('paid:'.length);
+  // A person's own: what they paid for themselves, and their parts of Split purchases. Shared
+  // purchases are under Felles.
+  const id = filter.slice('paid:'.length);
+  if (purchase.split === 'split') {
+    return (purchase.portions ?? []).some((portion) => portion.memberId === id);
+  }
+  return purchase.split === 'private' && purchase.paidBy === id;
 }
 
 /**
@@ -720,7 +725,9 @@ function PurchaseRow(props: {
             ? ' · Ikke valgt'
             : purchase.split === 'private'
               ? ' · Privat'
-              : ''}
+              : purchase.split === 'split'
+                ? ' · Split'
+                : ''}
         </Text>
         {purchase.note === undefined ? null : (
           <Text style={[styles.small, { color: palette.muted }]} numberOfLines={1}>

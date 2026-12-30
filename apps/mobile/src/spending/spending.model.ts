@@ -25,9 +25,19 @@ export const SpendingSourceSchema: z.ZodType<SpendingSource> = z.enum([
  * Who a purchase is for, in a household sharing a card: `shared` (split equally between the
  * members, the default) or `private` (only the one who paid).
  */
-export type PurchaseSplit = 'shared' | 'private';
+/**
+ * Whom a purchase is for: Felles, the payer's own (Privat), or `split` into one part per person
+ * (`portions`). Phones before Split skip purchases and changes that say `split`.
+ */
+export type PurchaseSplit = 'shared' | 'private' | 'split';
 
-export const PurchaseSplitSchema: z.ZodType<PurchaseSplit> = z.enum(['shared', 'private']);
+export const PurchaseSplitSchema: z.ZodType<PurchaseSplit> = z.enum(['shared', 'private', 'split']);
+
+/** One person's part of a Split purchase. Whole kroner. */
+export interface PurchasePortion {
+  readonly memberId: string;
+  readonly amountNok: number;
+}
 
 /** One purchase on the card. Whole kroner. */
 export interface Purchase {
@@ -44,6 +54,11 @@ export interface Purchase {
    */
   readonly paidBy: string | null;
   readonly split: PurchaseSplit;
+  /**
+   * With `split`: each person's part, adding up to `amountNok`. Each part counts as that person's
+   * own spending in Fordeling. Left out otherwise.
+   */
+  readonly portions?: readonly PurchasePortion[];
   /** What it was, in the payer's words ("middag med Kari"). Left out when there is none. */
   readonly note?: string;
   /**
@@ -69,6 +84,11 @@ export type SpendingEntry = Purchase | SpentTotal;
 
 const amountNok = z.int().min(0).max(100_000_000);
 
+export const PurchasePortionSchema: z.ZodType<PurchasePortion> = z.object({
+  memberId: z.string().min(1),
+  amountNok,
+});
+
 export const SpendingEntrySchema: z.ZodType<SpendingEntry> = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('purchase'),
@@ -81,6 +101,7 @@ export const SpendingEntrySchema: z.ZodType<SpendingEntry> = z.discriminatedUnio
     // Stored before members: nobody, shared.
     paidBy: z.string().min(1).nullable().default(null),
     split: PurchaseSplitSchema.default('shared'),
+    portions: z.array(PurchasePortionSchema).exactOptional(),
     note: z.string().min(1).exactOptional(),
     unconfirmed: z.literal(true).exactOptional(),
   }),
@@ -307,6 +328,8 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
       readonly entryId: string;
       readonly paidBy: string | null;
       readonly split: PurchaseSplit;
+      /** With `split`: the new parts. */
+      readonly portions?: readonly PurchasePortion[];
       readonly date?: LocalDate;
       readonly amountNok?: number;
       readonly merchant?: string | null;
@@ -344,6 +367,7 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
     entryId: z.string().min(1),
     paidBy: z.string().min(1).nullable(),
     split: PurchaseSplitSchema,
+    portions: z.array(PurchasePortionSchema).exactOptional(),
     date: LocalDateSchema.exactOptional(),
     amountNok: amountNok.exactOptional(),
     merchant: z.string().nullable().exactOptional(),

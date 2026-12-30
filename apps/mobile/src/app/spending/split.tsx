@@ -4,7 +4,9 @@ import { ScrollView, Text, View } from 'react-native';
 import type { Purchase, PurchaseSplit } from '../../spending/spending.model';
 import type { PurchaseUpdate, SpendingOverview } from '../../spending/spending.ports';
 import { Choice, Field, FormError, Input, SubmitButton, formStyles } from '../../ui/form';
-import { SPLIT_OPTIONS, memberLabel } from '../../ui/members';
+import { householdPeople, splitOptions } from '../../ui/members';
+import { SplitPortions, portionTexts, portionsOf } from '../../ui/split-portions';
+import type { PortionTexts } from '../../ui/split-portions';
 import { useServices } from '../../ui/services';
 import { usePalette } from '../../ui/theme';
 
@@ -23,6 +25,9 @@ export default function PurchaseSplitScreen() {
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // Split is saved with Lagre, once the parts add up; Felles and Privat on tap.
+  const [splitting, setSplitting] = useState(false);
+  const [parts, setParts] = useState<PortionTexts>({});
 
   useEffect(() => {
     void spending.overview().then((next) => {
@@ -33,6 +38,16 @@ export default function PurchaseSplitScreen() {
         setDate(format.dateInput(found.date));
         setMerchant(found.merchant ?? '');
         setNote(found.note ?? '');
+        if (found.split === 'split') {
+          setSplitting(true);
+          setParts(
+            portionTexts(
+              householdPeople(next.me, next.members, found.paidBy),
+              found.portions,
+              found.amountNok,
+            ),
+          );
+        }
       }
     });
   }, [spending, id, format]);
@@ -49,17 +64,8 @@ export default function PurchaseSplitScreen() {
     );
   }
 
-  // Who can have paid: this phone, everyone named in the household (also before their first
-  // purchase), and the payer as it is now.
-  const ids = [
-    overview.me,
-    ...overview.members.map((member) => member.id),
-    ...(purchase.paidBy === null ? [] : [purchase.paidBy]),
-  ].filter((each, index, all) => all.indexOf(each) === index);
-  const payers = ids.map((each) => ({
-    value: each,
-    label: memberLabel(each, overview.members, overview.me),
-  }));
+  const people = householdPeople(overview.me, overview.members, purchase.paidBy);
+  const payers = people.map((person) => ({ value: person.id, label: person.label }));
 
   const update = (change: PurchaseUpdate, done?: () => void) => {
     setError(null);
@@ -92,10 +98,20 @@ export default function PurchaseSplitScreen() {
       setError('Skriv datoen som dd.mm.åååå.');
       return;
     }
+    const portions = splitting
+      ? portionsOf(people, parts, amountNok, (text) => format.parseAmount(text))
+      : null;
+    if (splitting && portions === null) {
+      setError(`Delene må bli ${format.amount(amountNok)} til sammen.`);
+      return;
+    }
     setBusy(true);
     update(
       {
         ...who,
+        ...(portions === null
+          ? {}
+          : { split: 'split' as const, portions, confirmed: true as const }),
         amountNok,
         date: day,
         merchant: merchant.trim() === '' ? null : merchant,
@@ -123,15 +139,35 @@ export default function PurchaseSplitScreen() {
         {...(purchase.unconfirmed === true ? { hint: 'Ikke valgt ennå.' } : {})}
       >
         <Choice<PurchaseSplit | 'none'>
-          value={purchase.unconfirmed === true ? 'none' : purchase.split}
-          options={SPLIT_OPTIONS}
+          value={splitting ? 'split' : purchase.unconfirmed === true ? 'none' : purchase.split}
+          options={splitOptions(people.length)}
           onChange={(split) => {
-            if (split !== 'none') {
+            if (split === 'split') {
+              if (!splitting) {
+                setParts(
+                  portionTexts(
+                    people,
+                    purchase.portions,
+                    format.parseAmount(amount) ?? purchase.amountNok,
+                  ),
+                );
+              }
+              setSplitting(true);
+            } else if (split !== 'none') {
+              setSplitting(false);
               update({ paidBy: who.paidBy, split, confirmed: true });
             }
           }}
         />
       </Field>
+      {splitting ? (
+        <SplitPortions
+          people={people}
+          totalNok={format.parseAmount(amount)}
+          texts={parts}
+          onChange={setParts}
+        />
+      ) : null}
       <Field label="Beløp (kr)">
         <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
       </Field>

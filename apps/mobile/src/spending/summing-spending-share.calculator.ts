@@ -8,7 +8,8 @@ import type {
 import type { SpendingShareCalculator } from './spending.ports';
 
 /**
- * Sums Felles (`sharedNok`) and each member's private spend. `paidSharedNok` is who floated a
+ * Sums Felles (`sharedNok`) and each member's own spend: Privat plus their parts of Split
+ * purchases. `paidSharedNok` is who floated a
  * Felles purchase (for the purchase editor), not something to merge into that person's total. A
  * named member who never paid (a phone that left, a test) is left out. Nobody owes anybody: the
  * household spends towards one card's goals. Who appears comes from every purchase; amounts count
@@ -23,9 +24,13 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
     from: LocalDate | null = null,
     until: LocalDate | null = null,
   ): SpendingShares | null {
-    const ids = [me, ...purchases.flatMap((purchase) => purchase.paidBy ?? [])].filter(
-      (id, index, all) => all.indexOf(id) === index,
-    );
+    const ids = [
+      me,
+      ...purchases.flatMap((purchase) => [
+        ...(purchase.paidBy === null ? [] : [purchase.paidBy]),
+        ...(purchase.portions ?? []).map((portion) => portion.memberId),
+      ]),
+    ].filter((id, index, all) => all.indexOf(id) === index);
     // A payer whose owner has not named themselves yet has no name.
     const everyone = ids.map(
       (id): SpendingMember => members.find((member) => member.id === id) ?? { id, name: '' },
@@ -46,7 +51,9 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
       return {
         member,
         paidSharedNok: this.sum(paid.filter((purchase) => purchase.split === 'shared')),
-        privateNok: this.sum(paid.filter((purchase) => purchase.split === 'private')),
+        privateNok:
+          this.sum(paid.filter((purchase) => purchase.split === 'private')) +
+          this.portionOf(member.id, counted),
       };
     });
     return {
@@ -55,6 +62,15 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
       members: shares,
       unassignedNok: this.sum(period.filter((purchase) => purchase.paidBy === null)),
     };
+  }
+
+  /** A person's parts of the Split purchases, whoever paid them. */
+  private portionOf(memberId: string, purchases: readonly Purchase[]): number {
+    return purchases
+      .filter((purchase) => purchase.split === 'split')
+      .flatMap((purchase) => purchase.portions ?? [])
+      .filter((portion) => portion.memberId === memberId)
+      .reduce((total, portion) => total + portion.amountNok, 0);
   }
 
   private sum(purchases: readonly Purchase[]): number {
