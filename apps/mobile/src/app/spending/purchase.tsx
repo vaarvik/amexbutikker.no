@@ -60,8 +60,12 @@ export default function AddPurchase() {
       <Field label="Dato">
         <Input value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation" />
       </Field>
-      <Field label="Hvor (valgfritt)">
-        <Input value={merchant} onChangeText={setMerchant} placeholder="Butikk eller nettside" />
+      <Field label="Hva (valgfritt)">
+        <Input
+          value={merchant}
+          onChangeText={setMerchant}
+          placeholder="Middag, Kiwi, flybilletter …"
+        />
       </Field>
       <Field label="Hvem er det for">
         <Choice value={split} options={SPLIT_OPTIONS} onChange={setSplit} />
