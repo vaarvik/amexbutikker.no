@@ -4,9 +4,9 @@ import type { SpendingStateCalculator } from './spending.ports';
 /**
  * Replays spending changes. Items are keyed by id: adding one that exists or was removed does
  * nothing, and a removal is remembered in `removedIds` so it stays final. `card_set` replaces the
- * card and its goals and keeps the user's own goals. `purchase_updated`, `member_named` and
- * `shares_checkpointed` replace what they name (a purchase's corrections only when given); the
- * last one replayed wins.
+ * card and its goals and keeps the user's own goals. `purchase_updated` and `member_named`
+ * replace what they name (a purchase's corrections only when given); the last one replayed wins.
+ * `shares_checkpointed` adds an oppgjør day and `checkpoint_removed` takes one away.
  */
 export class ReplayingSpendingStateCalculator implements SpendingStateCalculator {
   public apply(state: SpendingState, changes: readonly SpendingChange[]): SpendingState {
@@ -47,16 +47,12 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
         kind: 'entry_added' as const,
         entry,
       })),
-      ...(state.sharesFrom === null
-        ? []
-        : [
-            {
-              id: `snapshot:shares-from:${state.sharesFrom}`,
-              at,
-              kind: 'shares_checkpointed' as const,
-              date: state.sharesFrom,
-            },
-          ]),
+      ...state.checkpoints.map((date) => ({
+        id: `snapshot:shares-from:${date}`,
+        at,
+        kind: 'shares_checkpointed' as const,
+        date,
+      })),
     ];
   }
 
@@ -120,7 +116,11 @@ export class ReplayingSpendingStateCalculator implements SpendingStateCalculator
           members: state.members.filter((member) => member.id !== change.memberId),
         };
       case 'shares_checkpointed':
-        return { ...state, sharesFrom: change.date };
+        return state.checkpoints.includes(change.date)
+          ? state
+          : { ...state, checkpoints: [...state.checkpoints, change.date].sort() };
+      case 'checkpoint_removed':
+        return { ...state, checkpoints: state.checkpoints.filter((date) => date !== change.date) };
       case 'milestone_removed':
         return this.withMilestones(
           { ...state, removedIds: this.remember(state, change.milestoneId) },

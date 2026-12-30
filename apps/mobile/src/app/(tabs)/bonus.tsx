@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   MilestoneProgress,
   Purchase,
-  SpendingShares,
+  SharesPeriod,
   YearSpending,
 } from '../../spending/spending.model';
 import type { SpendingOverview } from '../../spending/spending.ports';
@@ -200,7 +201,7 @@ export default function BonusScreen() {
         ) : null}
 
         {overview === null || shares === null ? null : (
-          <SharesCard shares={shares} overview={overview} />
+          <SharesCard overview={overview} onChange={setOverview} />
         )}
 
         {overview !== null && overview.purchases.length > 0 ? (
@@ -530,53 +531,153 @@ function MilestoneCard(props: { readonly progress: MilestoneProgress }) {
   );
 }
 
-/** Household total as Felles + each person's private; shared is never folded into a payer. */
+/**
+ * Fordeling, one page per oppgjør period: swipe back from the period now to the old ones. Each
+ * page shows Felles and each person's private for that period, and lets the user add an oppgjør
+ * (now or a historic one), correct one's date or take it away.
+ */
 function SharesCard(props: {
-  readonly shares: SpendingShares;
   readonly overview: SpendingOverview;
+  readonly onChange: (overview: SpendingOverview) => void;
 }) {
-  const { spendingPresenter: format } = useServices();
+  const { spending, spendingPresenter: format } = useServices();
   const palette = usePalette();
-  const { shares, overview } = props;
-  const rows = shareBreakdown(shares, overview.members, overview.me);
-  const total = rows.reduce((sum, row) => sum + row.nok, 0);
-  const openCheckpoint = (mode: 'new' | 'edit') => {
-    router.push({ pathname: '/spending/checkpoint', params: { mode } });
+  const { overview, onChange } = props;
+  const pages = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(overview.periods.length - 1);
+  const last = overview.periods.length - 1;
+
+  const open = (params: { mode: 'new' } | { mode: 'edit'; date: string }) => {
+    router.push({ pathname: '/spending/checkpoint', params });
   };
+  const remove = (date: string) => {
+    const removeIt = () => {
+      void spending.removeCheckpoint(date).then(onChange);
+    };
+    const question = `Oppgjøret ${format.date(date)} tas bort, og perioden slås sammen med den før.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(question)) {
+        removeIt();
+      }
+      return;
+    }
+    Alert.alert('Fjerne oppgjøret?', question, [
+      { text: 'Avbryt', style: 'cancel' },
+      { text: 'Fjern', style: 'destructive', onPress: removeIt },
+    ]);
+  };
+  const title = (period: SharesPeriod) =>
+    period.until === null
+      ? period.from === null
+        ? 'Alle kjøp'
+        : `Nå · siden ${format.date(period.from)}`
+      : period.from === null
+        ? `Før ${format.date(period.until)}`
+        : `${format.date(period.from)} – ${format.date(period.until)}`;
 
   return (
-    <View style={[styles.card, { backgroundColor: palette.card }]}>
-      <Text style={[styles.cardTitle, { color: palette.text }]}>Fordeling</Text>
-      {overview.sharesFrom === null ? null : (
-        <Pressable
-          onPress={() => {
-            openCheckpoint('edit');
+    <View
+      style={[styles.card, styles.pagedCard, { backgroundColor: palette.card }]}
+      onLayout={(event) => {
+        setWidth(event.nativeEvent.layout.width);
+      }}
+    >
+      <Text style={[styles.cardTitle, styles.pagePad, { color: palette.text }]}>Fordeling</Text>
+      {width === 0 ? null : (
+        <ScrollView
+          ref={pages}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onContentSizeChange={() => {
+            // Open on the period now, also after an oppgjør was added or taken away.
+            pages.current?.scrollToEnd({ animated: false });
+            setPage(last);
           }}
-          accessibilityRole="button"
-          accessibilityHint="Rett datoen på siste oppgjør"
-          hitSlop={8}
+          onMomentumScrollEnd={(event) => {
+            setPage(Math.round(event.nativeEvent.contentOffset.x / width));
+          }}
         >
-          <Text style={[styles.small, { color: palette.muted }]}>
-            Siden oppgjøret {format.date(overview.sharesFrom)} · Rett dato
-          </Text>
-        </Pressable>
+          {overview.periods.map((period) => {
+            const rows =
+              period.shares === null
+                ? []
+                : shareBreakdown(period.shares, overview.members, overview.me);
+            const total = rows.reduce((sum, row) => sum + row.nok, 0);
+            return (
+              <View key={period.from ?? 'start'} style={[styles.page, { width }]}>
+                <Text style={[styles.small, { color: palette.muted }]}>{title(period)}</Text>
+                <Text style={[styles.amount, { color: palette.text }]}>{format.amount(total)}</Text>
+                {rows.map((row) => (
+                  <View key={row.key} style={styles.shareRow}>
+                    <Text style={[styles.grow, { color: palette.text }]}>{row.label}</Text>
+                    <Text style={[styles.rowAmount, { color: palette.text }]}>
+                      {format.amount(row.nok)}
+                    </Text>
+                  </View>
+                ))}
+                <View style={styles.pageActions}>
+                  <Pressable
+                    onPress={() => {
+                      open({ mode: 'new' });
+                    }}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.action, { color: palette.accent }]}>
+                      {period.until === null ? 'Nytt oppgjør' : 'Legg inn tidligere oppgjør'}
+                    </Text>
+                  </Pressable>
+                  {period.from === null ? null : (
+                    <>
+                      <Pressable
+                        onPress={() => {
+                          if (period.from !== null) {
+                            open({ mode: 'edit', date: period.from });
+                          }
+                        }}
+                        accessibilityRole="button"
+                        accessibilityHint="Rett datoen på dette oppgjøret"
+                        hitSlop={8}
+                      >
+                        <Text style={[styles.action, { color: palette.accent }]}>Rett dato</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          if (period.from !== null) {
+                            remove(period.from);
+                          }
+                        }}
+                        accessibilityRole="button"
+                        hitSlop={8}
+                      >
+                        <Text style={[styles.action, { color: palette.muted }]}>Fjern</Text>
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
       )}
-      <Text style={[styles.amount, { color: palette.text }]}>{format.amount(total)}</Text>
-      {rows.map((row) => (
-        <View key={row.key} style={styles.shareRow}>
-          <Text style={[styles.grow, { color: palette.text }]}>{row.label}</Text>
-          <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(row.nok)}</Text>
+      {overview.periods.length < 2 ? null : (
+        <View
+          style={styles.dots}
+          accessibilityLabel={`Periode ${String(page + 1)} av ${String(last + 1)}`}
+        >
+          {overview.periods.map((period, index) => (
+            <View
+              key={period.from ?? 'start'}
+              style={[
+                styles.dot,
+                { backgroundColor: index === page ? palette.text : palette.border },
+              ]}
+            />
+          ))}
         </View>
-      ))}
-      <Pressable
-        onPress={() => {
-          openCheckpoint('new');
-        }}
-        accessibilityRole="button"
-        hitSlop={8}
-      >
-        <Text style={[styles.action, { color: palette.accent }]}>Nytt oppgjør</Text>
-      </Pressable>
+      )}
     </View>
   );
 }
@@ -708,5 +809,11 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   rowAmount: { fontSize: 16, fontWeight: '600' },
   shareRow: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  pagedCard: { paddingHorizontal: 0 },
+  pagePad: { paddingHorizontal: 16 },
+  page: { paddingHorizontal: 16, gap: 8 },
+  pageActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 4 },
+  dot: { width: 7, height: 7, borderRadius: 999 },
   note: { fontSize: 13, paddingHorizontal: 16 },
 });

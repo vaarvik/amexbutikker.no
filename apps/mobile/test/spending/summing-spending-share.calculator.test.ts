@@ -95,6 +95,25 @@ describe('SummingSpendingShareCalculator', () => {
     });
   });
 
+  it('counts an old period up to the next oppgjør', () => {
+    const shares = calculator.calculate(
+      [
+        paid(600, 'jo', 'shared', '2026-09-30'),
+        paid(50, 'kari', 'private', '2026-10-01'),
+        paid(200, 'jo', 'shared', '2026-10-31'),
+        paid(80, null, 'shared', '2026-10-20'),
+        paid(70, 'kari', 'shared', '2026-11-01'),
+      ],
+      [JO, KARI],
+      'jo',
+      '2026-10-01',
+      '2026-11-01',
+    );
+
+    expect(shares).toMatchObject({ sharedNok: 200, unassignedNok: 80 });
+    expect(shares?.members.map((share) => share.privateNok)).toEqual([0, 50]);
+  });
+
   it('keeps both members after a checkpoint even when only one paid since', () => {
     const shares = calculator.calculate(
       [paid(600, 'jo', 'shared', '2026-10-01'), paid(50, 'kari', 'private', '2026-10-15')],

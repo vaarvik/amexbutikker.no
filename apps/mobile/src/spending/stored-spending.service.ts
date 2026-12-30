@@ -154,8 +154,27 @@ export class StoredSpendingService implements SpendingService {
     return this.change(() => [{ kind: 'member_removed', memberId: id }]);
   }
 
-  public setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview> {
-    return this.change(() => [{ kind: 'shares_checkpointed', date }]);
+  public addCheckpoint(date: LocalDate): Promise<SpendingOverview> {
+    return this.change((state) =>
+      state.checkpoints.includes(date) ? [] : [{ kind: 'shares_checkpointed', date }],
+    );
+  }
+
+  public moveCheckpoint(from: LocalDate, to: LocalDate): Promise<SpendingOverview> {
+    return this.change((state) =>
+      from === to || !state.checkpoints.includes(from) || state.checkpoints.includes(to)
+        ? []
+        : [
+            { kind: 'checkpoint_removed', date: from },
+            { kind: 'shares_checkpointed', date: to },
+          ],
+    );
+  }
+
+  public removeCheckpoint(date: LocalDate): Promise<SpendingOverview> {
+    return this.change((state) =>
+      state.checkpoints.includes(date) ? [{ kind: 'checkpoint_removed', date }] : [],
+    );
   }
 
   public addMilestone(milestone: NewMilestone): Promise<SpendingOverview> {
@@ -244,9 +263,17 @@ export class StoredSpendingService implements SpendingService {
       card: state.card,
       me,
       members: state.members,
-      shares: this.shares.calculate(purchases, state.members, me, state.sharesFrom),
+      shares: this.shares.calculate(purchases, state.members, me, state.checkpoints.at(-1) ?? null),
+      periods: [null, ...state.checkpoints].map((from, index) => {
+        const until = state.checkpoints[index] ?? null;
+        return {
+          from,
+          until,
+          shares: this.shares.calculate(purchases, state.members, me, from, until),
+        };
+      }),
       people: this.people(purchases, state, me),
-      sharesFrom: state.sharesFrom,
+      sharesFrom: state.checkpoints.at(-1) ?? null,
     };
   }
 

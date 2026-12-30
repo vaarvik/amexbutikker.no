@@ -11,8 +11,9 @@ import type { SpendingShareCalculator } from './spending.ports';
  * Sums Felles (`sharedNok`) and each member's private spend. `paidSharedNok` is who floated a
  * Felles purchase (for the purchase editor), not something to merge into that person's total. A
  * named member who never paid (a phone that left, a test) is left out. Nobody owes anybody: the
- * household spends towards one card's goals. Who appears comes from every purchase; amounts honour
- * an optional `from` checkpoint so oppgjør can zero the totals without deleting purchases.
+ * household spends towards one card's goals. Who appears comes from every purchase; amounts count
+ * only the period from `from` up to `until`, so an oppgjør splits the totals without deleting
+ * purchases.
  */
 export class SummingSpendingShareCalculator implements SpendingShareCalculator {
   public calculate(
@@ -20,6 +21,7 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
     members: readonly SpendingMember[],
     me: string,
     from: LocalDate | null = null,
+    until: LocalDate | null = null,
   ): SpendingShares | null {
     const ids = [me, ...purchases.flatMap((purchase) => purchase.paidBy ?? [])].filter(
       (id, index, all) => all.indexOf(id) === index,
@@ -31,8 +33,11 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
     if (everyone.length < 2) {
       return null;
     }
-    const known = purchases.filter((purchase) => purchase.paidBy !== null);
-    const inPeriod = from === null ? known : known.filter((purchase) => purchase.date >= from);
+    const period = purchases.filter(
+      (purchase) =>
+        (from === null || purchase.date >= from) && (until === null || purchase.date < until),
+    );
+    const inPeriod = period.filter((purchase) => purchase.paidBy !== null);
     // Not chosen yet: neither Felles nor anyone's own until someone picks.
     const counted = inPeriod.filter((purchase) => purchase.unconfirmed !== true);
     const sharedNok = this.sum(counted.filter((purchase) => purchase.split === 'shared'));
@@ -48,11 +53,7 @@ export class SummingSpendingShareCalculator implements SpendingShareCalculator {
       sharedNok,
       unconfirmedNok: this.sum(inPeriod.filter((purchase) => purchase.unconfirmed === true)),
       members: shares,
-      unassignedNok: this.sum(
-        (from === null ? purchases : purchases.filter((purchase) => purchase.date >= from)).filter(
-          (purchase) => purchase.paidBy === null,
-        ),
-      ),
+      unassignedNok: this.sum(period.filter((purchase) => purchase.paidBy === null)),
     };
   }
 

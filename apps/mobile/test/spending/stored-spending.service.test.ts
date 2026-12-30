@@ -536,9 +536,14 @@ describe('StoredSpendingService members', () => {
     });
     await service.updatePurchase(theirs.id, { paidBy: 'partner', split: 'shared' });
 
-    const overview = await service.setSharesCheckpoint('2026-11-07');
+    const overview = await service.addCheckpoint('2026-11-07');
 
     expect(overview.sharesFrom).toBe('2026-11-07');
+    expect(overview.periods.map((period) => [period.from, period.until])).toEqual([
+      [null, '2026-11-07'],
+      ['2026-11-07', null],
+    ]);
+    expect(overview.periods[0]?.shares?.sharedNok).toBe(300);
     expect(overview.shares).toMatchObject({
       sharedNok: 100,
       members: [
@@ -547,6 +552,35 @@ describe('StoredSpendingService members', () => {
       ],
     });
     expect((await storage.find()).entries).toHaveLength(2);
+  });
+
+  it('adds a historic oppgjør, moves one and takes one away', async () => {
+    const { service } = setup();
+    await service.addCheckpoint('2026-12-01');
+    await service.addCheckpoint('2026-10-01');
+    await service.addCheckpoint('2026-10-01');
+
+    expect((await service.overview()).periods.map((period) => period.from)).toEqual([
+      null,
+      '2026-10-01',
+      '2026-12-01',
+    ]);
+
+    await service.moveCheckpoint('2026-10-01', '2026-11-01');
+    await service.moveCheckpoint('2026-11-01', '2026-12-01');
+    await service.moveCheckpoint('2026-09-01', '2026-09-15');
+    expect((await service.overview()).periods.map((period) => period.from)).toEqual([
+      null,
+      '2026-11-01',
+      '2026-12-01',
+    ]);
+
+    const overview = await service.removeCheckpoint('2026-12-01');
+    expect(overview.periods.map((period) => [period.from, period.until])).toEqual([
+      [null, '2026-11-01'],
+      ['2026-11-01', null],
+    ]);
+    expect(overview.sharesFrom).toBe('2026-11-01');
   });
 
   it('splits shared purchases once two members paid', async () => {

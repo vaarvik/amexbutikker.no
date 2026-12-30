@@ -6,29 +6,26 @@ import { useServices } from '../../ui/services';
 import { usePalette } from '../../ui/theme';
 
 /**
- * `mode=new` (Nytt oppgjør): a new period starts, after the last oppgjør. `mode=edit` (Rett dato):
- * fixes the date of the last one. Either way Fordeling counts from that day; earlier purchases
- * stay, only the household totals reset.
+ * `mode=new`: adds an oppgjør. A day after the last one starts the period now; an earlier day is
+ * a historic oppgjør that splits an old period. `mode=edit&date=…`: corrects that oppgjør's day.
+ * Purchases stay either way; only how Fordeling groups them changes.
  */
 export default function SharesCheckpoint() {
   const { spending, spendingPresenter: format } = useServices();
   const palette = usePalette();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; date?: string }>();
   const [date, setDate] = useState<string | null>(null);
-  const [last, setLast] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [days, setDays] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const editing = params.mode === 'edit' && typeof params.date === 'string' ? params.date : null;
 
   useEffect(() => {
     void spending.overview().then((overview) => {
-      const from = overview.sharesFrom;
-      const edit = params.mode === 'edit' && from !== null;
-      setEditing(edit);
-      setLast(from);
-      setDate(format.dateInput(edit ? from : spending.today()));
+      setDays(overview.periods.flatMap((period) => period.from ?? []));
+      setDate(format.dateInput(editing ?? spending.today()));
     });
-  }, [spending, format, params.mode]);
+  }, [spending, format, editing]);
 
   const save = () => {
     if (date === null) {
@@ -39,13 +36,12 @@ export default function SharesCheckpoint() {
       setError('Skriv datoen som dd.mm.åååå.');
       return;
     }
-    if (!editing && last !== null && day <= last) {
-      setError(`Et nytt oppgjør må være etter det forrige (${format.date(last)}).`);
+    if (day !== editing && days.includes(day)) {
+      setError(`Det er allerede et oppgjør ${format.date(day)}.`);
       return;
     }
     setBusy(true);
-    spending
-      .setSharesCheckpoint(day)
+    (editing === null ? spending.addCheckpoint(day) : spending.moveCheckpoint(editing, day))
       .then(() => {
         router.back();
       })
@@ -59,15 +55,18 @@ export default function SharesCheckpoint() {
     return <Stack.Screen options={{ title: 'Oppgjør' }} />;
   }
 
+  const lastDay = days.at(-1);
   return (
     <ScrollView contentContainerStyle={formStyles.content} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: editing ? 'Rett dato' : 'Nytt oppgjør' }} />
+      <Stack.Screen options={{ title: editing === null ? 'Nytt oppgjør' : 'Rett dato' }} />
       <Field
-        label="Ny periode fra"
+        label={editing === null ? 'Dagen dere gjorde opp' : 'Riktig dag'}
         hint={
-          editing
-            ? 'Retter datoen på siste oppgjør, hvis den ble feil. Det lages ikke et nytt.'
-            : 'Etter at dere har overført mellom dere. Fordeling starter på null fra denne dagen; kjøpene før blir stående.'
+          editing !== null
+            ? `Flytter oppgjøret ${format.date(editing)}. Det lages ikke et nytt.`
+            : lastDay === undefined
+              ? 'Fordeling starter på null fra denne dagen. Kjøpene før blir stående.'
+              : `Etter ${format.date(lastDay)} starter en ny periode nå. En tidligere dag legges inn som et gammelt oppgjør.`
         }
       >
         <Input
@@ -80,12 +79,12 @@ export default function SharesCheckpoint() {
       </Field>
       <FormError message={error} />
       <SubmitButton
-        label={editing ? 'Lagre dato' : 'Lagre nytt oppgjør'}
+        label={editing === null ? 'Lagre oppgjør' : 'Lagre dato'}
         busy={busy}
         onPress={save}
       />
       <Text style={{ color: palette.muted }}>
-        Bonusmål og kjøpshistorikken endres ikke — bare hva Fordeling viser.
+        Bonusmål og kjøpshistorikken endres ikke, bare hvordan Fordeling deler opp kjøpene.
       </Text>
     </ScrollView>
   );

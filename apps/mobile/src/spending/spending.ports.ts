@@ -10,6 +10,7 @@ import type {
   SpendingChange,
   SpendingEntry,
   SpendingMember,
+  SharesPeriod,
   SpendingShares,
   SpendingSource,
   SpendingState,
@@ -66,7 +67,8 @@ export interface SpendingShareCalculator {
    * every purchase; amounts count only purchases on or after `from` when given.
    *
    * @param members names the people; it does not decide who takes part.
-   * @param from inclusive start of the Fordeling period; omit or null to count everything.
+   * @param from inclusive start of the Fordeling period; omit or null to count from the start.
+   * @param until exclusive end of the period; omit or null to count up to now.
    * @returns null with fewer than two people: there is nothing to split.
    */
   calculate(
@@ -74,6 +76,7 @@ export interface SpendingShareCalculator {
     members: readonly SpendingMember[],
     me: string,
     from?: LocalDate | null,
+    until?: LocalDate | null,
   ): SpendingShares | null;
 }
 
@@ -142,17 +145,16 @@ export interface SpendingOverview {
   readonly me: string;
   /** The household's named members, this phone's included once it is named. */
   readonly members: readonly SpendingMember[];
-  /** Null with fewer than two members. */
+  /** The period now; null with fewer than two members. */
   readonly shares: SpendingShares | null;
+  /** Every Fordeling period, oldest first; the last is the period now. Always at least one. */
+  readonly periods: readonly SharesPeriod[];
   /**
    * Everyone in Bonus: this phone first, then the named members and anyone else who paid, with
    * everything they paid (all time, every split).
    */
   readonly people: readonly PersonTotal[];
-  /**
-   * Fordeling starts on this day (inclusive). Null: all purchases. Purchases themselves are
-   * unchanged — only the household totals after an oppgjør.
-   */
+  /** The last oppgjør: the period now starts that day. Null before any. */
   readonly sharesFrom: LocalDate | null;
 }
 
@@ -186,10 +188,15 @@ export interface SpendingService {
   /** Takes a member with no purchases out of the list. Does nothing for this phone or a payer. */
   removeMember(id: string): Promise<SpendingOverview>;
   /**
-   * Marks an oppgjør: Fordeling counts from `date` (inclusive) and shows zero for earlier
-   * purchases. The purchases stay; only the household totals reset.
+   * Adds an oppgjør on `date`: a new Fordeling period starts that day. After the last one it is a
+   * new period now; before it, a historic one splits an old period. The purchases stay. Does
+   * nothing for a day that already has one.
    */
-  setSharesCheckpoint(date: LocalDate): Promise<SpendingOverview>;
+  addCheckpoint(date: LocalDate): Promise<SpendingOverview>;
+  /** Moves the oppgjør on `from` to `to`. Does nothing when `from` has none or `to` already has one. */
+  moveCheckpoint(from: LocalDate, to: LocalDate): Promise<SpendingOverview>;
+  /** Takes the oppgjør on `date` away; its period joins the one before. */
+  removeCheckpoint(date: LocalDate): Promise<SpendingOverview>;
   addMilestone(milestone: NewMilestone): Promise<SpendingOverview>;
   /**
    * Chooses the user's card (null: none). Its yearly goals are added; goals of a card chosen

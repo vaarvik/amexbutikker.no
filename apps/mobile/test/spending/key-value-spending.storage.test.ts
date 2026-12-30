@@ -21,12 +21,22 @@ describe('KeyValueSpendingStorage', () => {
       entries: [purchase('2026-03-01', 1_200), total('2026-03-02', 5_000)],
       removedIds: ['gone'],
       members: [{ id: 'me', name: 'Johann' }],
-      sharesFrom: '2026-03-01' as const,
+      checkpoints: ['2026-02-01', '2026-03-01'],
     };
 
     await storage.save(state);
 
     await expect(storage.find()).resolves.toEqual(state);
+  });
+
+  it('reads the one oppgjør day stored before the history as the only oppgjør', async () => {
+    const values = new MapKeyValueStorage();
+    await values.setItem(config.key, '{"milestones":[],"entries":[],"sharesFrom":"2026-03-01"}');
+
+    await expect(new KeyValueSpendingStorage(values, config).find()).resolves.toEqual({
+      ...EMPTY_SPENDING_STATE,
+      checkpoints: ['2026-03-01'],
+    });
   });
 
   it('reads a document stored before cards were chosen as having no card', async () => {

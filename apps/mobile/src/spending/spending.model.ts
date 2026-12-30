@@ -170,24 +170,32 @@ export interface SpendingState {
   /** The members that have named themselves. */
   readonly members: readonly SpendingMember[];
   /**
-   * Fordeling counts purchases on or after this day. Null: all purchases. Purchases stay stored;
-   * a checkpoint only resets what the household sees after an oppgjør.
+   * The oppgjør days, oldest first, no two the same. Each starts a Fordeling period that runs to
+   * the next; the last one is the period now. Purchases stay stored; an oppgjør only splits what
+   * the household sees into periods.
    */
-  readonly sharesFrom: LocalDate | null;
+  readonly checkpoints: readonly LocalDate[];
 }
 
-export const SpendingStateSchema: z.ZodType<SpendingState> = z.object({
-  // Stored before cards were chosen: none.
-  card: ChosenCardSchema.nullable().default(null),
-  milestones: z.array(MilestoneSchema),
-  entries: z.array(SpendingEntrySchema),
-  // Stored before households: nothing removed.
-  removedIds: z.array(z.string()).default([]),
-  // Stored before members: none.
-  members: z.array(SpendingMemberSchema).default([]),
-  // Stored before oppgjør checkpoints: count everything.
-  sharesFrom: LocalDateSchema.nullable().default(null),
-});
+export const SpendingStateSchema: z.ZodType<SpendingState> = z
+  .object({
+    // Stored before cards were chosen: none.
+    card: ChosenCardSchema.nullable().default(null),
+    milestones: z.array(MilestoneSchema),
+    entries: z.array(SpendingEntrySchema),
+    // Stored before households: nothing removed.
+    removedIds: z.array(z.string()).default([]),
+    // Stored before members: none.
+    members: z.array(SpendingMemberSchema).default([]),
+    // Stored before the oppgjør history: one `sharesFrom` day, or none.
+    sharesFrom: LocalDateSchema.nullable().exactOptional(),
+    checkpoints: z.array(LocalDateSchema).exactOptional(),
+  })
+  .transform(({ sharesFrom, checkpoints, ...state }) => ({
+    ...state,
+    checkpoints:
+      checkpoints ?? (sharesFrom === undefined || sharesFrom === null ? [] : [sharesFrom]),
+  }));
 
 export const EMPTY_SPENDING_STATE: SpendingState = {
   card: null,
@@ -195,7 +203,7 @@ export const EMPTY_SPENDING_STATE: SpendingState = {
   entries: [],
   removedIds: [],
   members: [],
-  sharesFrom: null,
+  checkpoints: [],
 };
 
 /**
@@ -249,6 +257,16 @@ export interface SpendingShares {
   readonly unassignedNok: number;
 }
 
+/** One Fordeling period: from an oppgjør (or the start) up to the next one. */
+export interface SharesPeriod {
+  /** The oppgjør that starts it (inclusive); null for the first period, from the very start. */
+  readonly from: LocalDate | null;
+  /** The next oppgjør (exclusive); null for the period now. */
+  readonly until: LocalDate | null;
+  /** Null with fewer than two people. */
+  readonly shares: SpendingShares | null;
+}
+
 /** Purchases registered in the app this calendar year, for the Bonus tab's progress. */
 export interface YearSpending {
   readonly year: number;
@@ -269,7 +287,10 @@ export interface YearSpending {
  * - `member_named`: a phone's owner names themselves; the latest wins.
  * - `member_removed`: a member with no purchases leaves the list; naming it again brings it back.
  *   Phones on older versions skip it.
- * - `shares_checkpointed`: Fordeling starts on `date` (inclusive); purchases are kept. Latest wins.
+ * - `shares_checkpointed`: an oppgjør on `date`; a new Fordeling period starts that day (inclusive).
+ *   Purchases are kept. Phones before the oppgjør history took the latest as the only one.
+ * - `checkpoint_removed`: takes the oppgjør on `date` away; its period joins the one before.
+ *   Phones on older versions skip it.
  */
 export type SpendingChange = { readonly id: string; readonly at: string } & (
   | { readonly kind: 'entry_added'; readonly entry: SpendingEntry }
@@ -297,6 +318,7 @@ export type SpendingChange = { readonly id: string; readonly at: string } & (
   | { readonly kind: 'member_named'; readonly member: SpendingMember }
   | { readonly kind: 'member_removed'; readonly memberId: string }
   | { readonly kind: 'shares_checkpointed'; readonly date: LocalDate }
+  | { readonly kind: 'checkpoint_removed'; readonly date: LocalDate }
 );
 
 const changeBase = { id: z.string().min(1), at: z.iso.datetime() };
@@ -331,4 +353,5 @@ export const SpendingChangeSchema: z.ZodType<SpendingChange> = z.discriminatedUn
   z.object({ ...changeBase, kind: z.literal('member_named'), member: SpendingMemberSchema }),
   z.object({ ...changeBase, kind: z.literal('member_removed'), memberId: z.string().min(1) }),
   z.object({ ...changeBase, kind: z.literal('shares_checkpointed'), date: LocalDateSchema }),
+  z.object({ ...changeBase, kind: z.literal('checkpoint_removed'), date: LocalDateSchema }),
 ]);

@@ -82,7 +82,7 @@ describe('ReplayingSpendingStateCalculator', () => {
       entries: [purchase('2026-11-01', 100, 'p1'), total('2026-11-02', 900, 'g1')],
       removedIds: [],
       members: [{ id: 'me', name: 'Johann' }],
-      sharesFrom: '2026-11-01',
+      checkpoints: ['2026-10-01', '2026-11-01'],
     };
 
     const changes = calculator.changesFor(state, AT);
@@ -92,13 +92,19 @@ describe('ReplayingSpendingStateCalculator', () => {
     expect(changes.every((each) => each.at === AT)).toBe(true);
   });
 
-  it('sets a shares checkpoint, the latest winning', () => {
+  it('keeps every oppgjør, oldest first and each day once, and takes one away', () => {
     const state = calculator.apply(EMPTY_SPENDING_STATE, [
-      { id: 'c1', at: AT, kind: 'shares_checkpointed', date: '2026-11-01' },
-      { id: 'c2', at: AT, kind: 'shares_checkpointed', date: '2026-12-01' },
+      { id: 'c1', at: AT, kind: 'shares_checkpointed', date: '2026-12-01' },
+      { id: 'c2', at: AT, kind: 'shares_checkpointed', date: '2026-10-01' },
+      { id: 'c3', at: AT, kind: 'shares_checkpointed', date: '2026-11-01' },
+      { id: 'c4', at: AT, kind: 'shares_checkpointed', date: '2026-12-01' },
     ]);
+    expect(state.checkpoints).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
 
-    expect(state.sharesFrom).toBe('2026-12-01');
+    const after = calculator.apply(state, [
+      { id: 'c5', at: AT, kind: 'checkpoint_removed', date: '2026-11-01' },
+    ]);
+    expect(after.checkpoints).toEqual(['2026-10-01', '2026-12-01']);
   });
 
   it('has nothing to share for an empty state', () => {
