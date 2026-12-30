@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   MilestoneProgress,
@@ -76,18 +76,17 @@ function leadOf(progress: readonly MilestoneProgress[]): MilestoneProgress | nul
  * set up in Settings. Everything here is stored on the phone only.
  */
 export default function BonusScreen() {
-  const { spending, households } = useServices();
+  const { spending, households, spendingPresenter } = useServices();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const [overview, setOverview] = useState<SpendingOverview | null>(null);
   const [sharedWith, setSharedWith] = useState<number | null>(null);
-  // Removing a purchase takes two taps: the first arms the button, the second removes.
-  const [armed, setArmed] = useState<string | null>(null);
   const [filter, setFilter] = useState<PurchaseFilter>('all');
+  // The list shows the latest purchases until "Vis alle".
+  const [showAll, setShowAll] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      setArmed(null);
       void spending.overview().then(setOverview);
       // Show what is here at once, then what the household's other phones added.
       void households
@@ -103,13 +102,22 @@ export default function BonusScreen() {
     }, [spending, households]),
   );
 
-  const remove = (id: string) => {
-    if (armed !== id) {
-      setArmed(id);
+  /** Asks first: a removed purchase is gone from every phone in the household. */
+  const remove = (purchase: Purchase) => {
+    const removeIt = () => {
+      void spending.removeEntry(purchase.id).then(setOverview);
+    };
+    const what = `${purchase.merchant ?? 'Kjøpet'}, ${spendingPresenter.amount(purchase.amountNok)}`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Fjerne ${what}?`)) {
+        removeIt();
+      }
       return;
     }
-    setArmed(null);
-    void spending.removeEntry(id).then(setOverview);
+    Alert.alert('Fjerne kjøpet?', `${what} fjernes fra Bonus på alle telefonene.`, [
+      { text: 'Avbryt', style: 'cancel' },
+      { text: 'Fjern', style: 'destructive', onPress: removeIt },
+    ]);
   };
 
   const muted = { color: palette.muted };
@@ -199,11 +207,18 @@ export default function BonusScreen() {
           <>
             <Text style={[styles.section, muted]}>SISTE KJØP</Text>
             {filters.length === 0 ? null : (
-              <Choice value={filter} options={filters} onChange={setFilter} />
+              <Choice
+                value={filter}
+                options={filters}
+                onChange={(next) => {
+                  setFilter(next);
+                  setShowAll(false);
+                }}
+              />
             )}
             <View style={[styles.list, { backgroundColor: palette.card }]}>
               {shown.length === 0 ? <Text style={[styles.row, muted]}>Ingen kjøp her.</Text> : null}
-              {shown.slice(0, SHOWN_PURCHASES).map((purchase, index) => (
+              {(showAll ? shown : shown.slice(0, SHOWN_PURCHASES)).map((purchase, index) => (
                 <PurchaseRow
                   key={purchase.id}
                   purchase={purchase}
@@ -213,13 +228,26 @@ export default function BonusScreen() {
                       : memberLabel(purchase.paidBy, overview.members, overview.me)
                   }
                   first={index === 0}
-                  armed={armed === purchase.id}
                   onRemove={() => {
-                    remove(purchase.id);
+                    remove(purchase);
                   }}
                 />
               ))}
             </View>
+            {showAll || shown.length <= SHOWN_PURCHASES ? null : (
+              <Pressable
+                onPress={() => {
+                  setShowAll(true);
+                }}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.center}
+              >
+                <Text style={[styles.link, { color: palette.accent }]}>
+                  Vis alle {String(shown.length)} kjøp
+                </Text>
+              </Pressable>
+            )}
           </>
         ) : null}
 
@@ -512,8 +540,8 @@ function SharesCard(props: {
   const { shares, overview } = props;
   const rows = shareBreakdown(shares, overview.members, overview.me);
   const total = rows.reduce((sum, row) => sum + row.nok, 0);
-  const openCheckpoint = () => {
-    router.push('/spending/checkpoint');
+  const openCheckpoint = (mode: 'new' | 'edit') => {
+    router.push({ pathname: '/spending/checkpoint', params: { mode } });
   };
 
   return (
@@ -521,13 +549,15 @@ function SharesCard(props: {
       <Text style={[styles.cardTitle, { color: palette.text }]}>Fordeling</Text>
       {overview.sharesFrom === null ? null : (
         <Pressable
-          onPress={openCheckpoint}
+          onPress={() => {
+            openCheckpoint('edit');
+          }}
           accessibilityRole="button"
-          accessibilityHint="Endre oppgjørsdato"
+          accessibilityHint="Rett datoen på siste oppgjør"
           hitSlop={8}
         >
           <Text style={[styles.small, { color: palette.muted }]}>
-            Siden {format.date(overview.sharesFrom)} · Endre
+            Siden oppgjøret {format.date(overview.sharesFrom)} · Rett dato
           </Text>
         </Pressable>
       )}
@@ -538,10 +568,14 @@ function SharesCard(props: {
           <Text style={[styles.rowAmount, { color: palette.text }]}>{format.amount(row.nok)}</Text>
         </View>
       ))}
-      <Pressable onPress={openCheckpoint} accessibilityRole="button" hitSlop={8}>
-        <Text style={[styles.action, { color: palette.accent }]}>
-          {overview.sharesFrom === null ? 'Marker oppgjør' : 'Endre oppgjør'}
-        </Text>
+      <Pressable
+        onPress={() => {
+          openCheckpoint('new');
+        }}
+        accessibilityRole="button"
+        hitSlop={8}
+      >
+        <Text style={[styles.action, { color: palette.accent }]}>Nytt oppgjør</Text>
       </Pressable>
     </View>
   );
@@ -552,7 +586,6 @@ function PurchaseRow(props: {
   /** Who paid, shown when the household has members; null otherwise. */
   readonly payer: string | null;
   readonly first: boolean;
-  readonly armed: boolean;
   readonly onRemove: () => void;
 }) {
   const { spendingPresenter: format } = useServices();
@@ -600,14 +633,10 @@ function PurchaseRow(props: {
       <Pressable
         onPress={props.onRemove}
         accessibilityRole="button"
-        accessibilityLabel={props.armed ? 'Trykk igjen for å fjerne kjøpet' : 'Fjern kjøpet'}
+        accessibilityLabel="Fjern kjøpet"
         hitSlop={8}
       >
-        <Text
-          style={[styles.small, { color: props.armed ? STATUS_COLORS.rejected : palette.muted }]}
-        >
-          {props.armed ? 'Fjern?' : 'Fjern'}
-        </Text>
+        <Text style={[styles.small, { color: palette.muted }]}>Fjern</Text>
       </Pressable>
     </View>
   );
