@@ -1,5 +1,6 @@
 import { PAYMENT_MERCHANT_MAX_LENGTH } from '@amexbutikker/contracts';
 import type { GeoPoint } from '@amexbutikker/contracts';
+import { LocalDateSchema } from '../spending/spending.model';
 import type { WalletPayment } from './payments.model';
 import type { LinkParams, WalletLinkParser } from './payments.ports';
 
@@ -17,7 +18,7 @@ const SPACES = /[\s']/gu;
 const PLACEHOLDERS = new Set(['merchant', 'forhandler', 'shortcut input', 'snarvei-inndata']);
 
 /**
- * Reads `merchant`, `amount`, `card` and the position (`lat`, `lng`) from the link. `card=other` comes from "Registrer annen
+ * Reads `merchant`, `amount`, `card`, the day (`date`) and the position (`lat`, `lng`) from the link. `card=other` comes from "Registrer annen
  * betaling"; anything else is an Amex payment, as links from before the parameter are. The amount comes as Shortcuts formats it, e.g.
  * `kr 1 299,50`, `1 299,50 kr`, `NOK 249.00` or `249`; it is rounded to whole kroner.
  */
@@ -29,11 +30,13 @@ export class ShortcutWalletLinkParser implements WalletLinkParser {
     }
     const amount = this.first(params.amount);
     const position = this.position(params);
+    const date = LocalDateSchema.safeParse(this.first(params.date));
     return {
       merchant,
       amountNok: amount === undefined ? null : this.kroner(amount),
       card: this.first(params.card) === 'other' ? 'other' : 'amex',
       ...(position === null ? {} : { position }),
+      ...(date.success ? { date: date.data } : {}),
     };
   }
 

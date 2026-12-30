@@ -23,6 +23,12 @@ enum PaymentInbox {
     for (key, value) in values {
       if let value, !value.isEmpty { entry[key] = value }
     }
+    // The day it was paid, in the phone's calendar: the app may handle it days later.
+    let day = DateFormatter()
+    day.calendar = Calendar(identifier: .gregorian)
+    day.locale = Locale(identifier: "en_US_POSIX")
+    day.dateFormat = "yyyy-MM-dd"
+    entry["date"] = day.string(from: Date())
     // Where the phone paid, so the place is matched there and not where the app is opened.
     if let here = await lastPosition() {
       entry["lat"] = String(here.coordinate.latitude)

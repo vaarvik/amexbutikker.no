@@ -1,7 +1,7 @@
 import { PlaceIdSchema } from '@amexbutikker/contracts';
 import type { GeoPoint, MatchCandidateDto, PlaceId, PlaceStatusDto } from '@amexbutikker/contracts';
 import { z } from 'zod';
-import type { Purchase } from '../spending/spending.model';
+import type { LocalDate, Purchase } from '../spending/spending.model';
 
 /**
  * Which automation sent the payment: `amex` ("Registrer Amex-betaling") or `other`
@@ -23,6 +23,8 @@ export interface WalletPayment {
    * place is matched there instead of where the phone is when the app handles the payment.
    */
   readonly position?: GeoPoint;
+  /** The day it was paid (`date` in the link); today when left out. */
+  readonly date?: LocalDate;
 }
 
 /** What happened to a payment, for the screen to show. */

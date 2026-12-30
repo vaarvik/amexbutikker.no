@@ -55,7 +55,7 @@ export class MatchingPaymentService implements PaymentService {
       payment.amountNok === null
         ? null
         : await this.spending.recordPurchase({
-            date: this.spending.today(),
+            date: payment.date ?? this.spending.today(),
             amountNok: payment.amountNok,
             merchant: payment.merchant,
             source: 'wallet',

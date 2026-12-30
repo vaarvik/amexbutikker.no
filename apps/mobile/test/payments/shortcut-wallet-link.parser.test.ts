@@ -17,6 +17,11 @@ describe('ShortcutWalletLinkParser', () => {
     expect(parser.parse({ merchant: 'Forhandler', amount: 'Beløp' })).toBeNull();
   });
 
+  it('reads the day it was paid, and ignores one that is not a date', () => {
+    expect(parser.parse({ merchant: 'X', date: '2026-12-28' })?.date).toBe('2026-12-28');
+    expect(parser.parse({ merchant: 'X', date: '28.12.2026' })).not.toHaveProperty('date');
+  });
+
   it('reads where the phone paid, and ignores a position off the globe or half given', () => {
     expect(parser.parse({ merchant: 'X', lat: '59.9139', lng: '10.7522' })?.position).toEqual({
       lat: 59.9139,

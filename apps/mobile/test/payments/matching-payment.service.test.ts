@@ -195,6 +195,19 @@ describe('MatchingPaymentService', () => {
     expect((await spending.overview()).purchases).toEqual([]);
   });
 
+  it('dates the purchase the day it was paid, not the day the app handled it', async () => {
+    const { spending, service } = setup(clear);
+
+    await service.handle({
+      merchant: 'Kafé Åsen',
+      amountNok: 49,
+      card: 'amex',
+      date: '2026-11-02',
+    });
+
+    expect((await spending.overview()).purchases[0]?.date).toBe('2026-11-02');
+  });
+
   it('matches where the phone paid when the payment says so, not where it is now', async () => {
     const { api, service } = setup(clear);
     const paidAt = { lat: 60.39, lng: 5.32 };
